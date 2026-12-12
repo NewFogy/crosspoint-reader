@@ -51,7 +51,7 @@ Power button:
 | Click while off | Turns on and resumes the book (the board's own behavior). |
 | Click while on | Lock on or off. A locked device ignores the side keys. |
 | Hold about 3 s | Sleep now. |
-| Locked for 3 min | Sleep. A running File Transfer or update delays it. |
+| Locked for 3 min | Sleep. A running File Transfer or update delays it, but by 15 min at most from the lock. |
 | Unlocked, no key for 15 min | Sleep (the usual auto-sleep setting, 15 min by default on this board). |
 
 Side keys (the top key is the one nearer the power button):

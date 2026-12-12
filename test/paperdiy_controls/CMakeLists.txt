@@ -2,7 +2,7 @@
 function(add_controls_test name source)
   cmake_parse_arguments(P "" "" "DEFINES" ${ARGN})
   add_executable(${name} ${source})
-  target_include_directories(${name} PRIVATE ${REPO_ROOT}/src)
+  target_include_directories(${name} PRIVATE ${REPO_ROOT}/src ${REPO_ROOT}/lib/hal)
   target_compile_definitions(${name} PRIVATE ${P_DEFINES})
   target_link_libraries(${name} PRIVATE crosspoint_test_common GTest::gtest_main)
   gtest_discover_tests(${name})

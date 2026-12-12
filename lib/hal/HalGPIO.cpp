@@ -8,6 +8,8 @@
 #include <esp_sleep.h>
 #if FREEINK_DEVICE_PAPERDIY
 #include <PaperDiyBoard.h>
+
+#include "RetryGate.h"
 #endif
 
 #include <atomic>
@@ -256,7 +258,14 @@ bool HalGPIO::setStatusLed(bool on) {
   static bool known = false;
   static bool lastLevel = false;
   if (known && on == lastLevel) return true;
-  if (!freeink::paperdiy::setStatusLed(on)) return false;  // the next call tries again
+  // A failing write is tried again, but not on every loop pass.
+  static controls::RetryGate retry(100);
+  if (!retry.allowed(millis())) return false;
+  if (!freeink::paperdiy::setStatusLed(on)) {
+    retry.failed(millis());
+    return false;
+  }
+  retry.succeeded();
   known = true;
   lastLevel = on;
   return true;

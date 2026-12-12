@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-#include "util/RetryGate.h"
+#include "RetryGate.h"
 
 using controls::RetryGate;
 
