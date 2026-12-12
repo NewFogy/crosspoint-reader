@@ -65,10 +65,16 @@ class PowerSettings(unittest.TestCase):
     def test_the_power_button_actions_are_hidden_on_the_paperdiy(self):
         # The power button locks and sleeps there; an action bound to it would silently do nothing.
         settings = read("src/SettingsList.cpp")
-        guard = re.search(r"if \(!BoardConfig::isPaperDiy\(\)\) \{(.*?)\n  \}", settings, re.DOTALL)
-        self.assertIsNotNone(guard, "the PaperDIY guard around the power button settings is missing")
-        self.assertIn("buildShortPowerButtonSetting()", guard.group(1))
-        self.assertIn("buildDoublePowerButtonSetting()", guard.group(1))
+        helper = re.search(r"static void emitPowerButtonSettings\(.*?\n\}", settings, re.DOTALL)
+        self.assertIsNotNone(helper, "the helper that emits the power button settings is missing")
+        body = helper.group(0)
+        self.assertLess(body.index("isPaperDiy()"), body.index("buildShortPowerButtonSetting()"))
+        self.assertLess(body.index("isPaperDiy()"), body.index("buildDoublePowerButtonSetting()"))
+        # And the list goes through it, not around it.
+        outside = settings.replace(body, "")
+        self.assertNotIn("buildShortPowerButtonSetting()", outside)
+        self.assertNotIn("buildDoublePowerButtonSetting()", outside)
+        self.assertIn("emitPowerButtonSettings(emit);", outside)
 
 
 class StatusLed(unittest.TestCase):

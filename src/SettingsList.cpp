@@ -3,6 +3,15 @@
 #include <array>
 #include <utility>
 
+// The PaperDIY power button locks the keys and sleeps; no action can be bound to it, so
+// its power button settings are not offered there.
+template <typename Emit>
+static void emitPowerButtonSettings(const Emit& emit) {
+  if (BoardConfig::isPaperDiy()) return;
+  if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
+  emit(buildShortPowerButtonSetting());
+}
+
 void forEachBaseSetting(SettingVisitor visit, void* context) {
   // Load and save walk this list, so every condition here must be fixed before
   // settings load. Runtime probes belong in isHiddenOnDevice().
@@ -190,11 +199,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION},
                          "longPressButtonBehavior", StrId::STR_CAT_CONTROLS));
   emit(buildLongPressMenuSetting());
-  // The PaperDIY power button locks the keys and sleeps; no action can be bound to it.
-  if (!BoardConfig::isPaperDiy()) {
-    if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
-    emit(buildShortPowerButtonSetting());
-  }
+  emitPowerButtonSettings(emit);
   // Always persisted; isHiddenOnDevice() hides it when the IMU probe fails.
   emit(SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn,
                          {StrId::STR_STATE_OFF, StrId::STR_NORMAL, StrId::STR_INVERTED}, "tiltPageTurn",
