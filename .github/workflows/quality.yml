@@ -186,7 +186,10 @@ jobs:
         run: pio run -e simulator_paperdiy_linux
 
       - name: Compare screenshots with the golden images
-        run: python3 test/visual/paperdiy/run_visual.py --artifacts visual-artifacts
+        run: >
+          python3 test/visual/paperdiy/run_visual.py
+          --binary .pio/build/simulator_paperdiy_linux/program
+          --artifacts visual-artifacts
 
       - name: Build the simulator with a short sync idle limit
         env:
