@@ -26,25 +26,52 @@ Record each result so the unverified items in the SDK notes can be closed.
 2. The first screen draws. Note the orientation (landscape, upright or upside down) and any clipped edges.
 3. Key A and key B: confirm which physical key is previous and which is next.
 4. Page through an EPUB in each reading orientation. Look for ghosting after repeated fast refreshes.
-5. Power button click, both-keys hold, and the PM1's own double-click power-off.
+5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode, and the sleep hold must end well before it.
+5a. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
+5b. A power click while the device is off turns it on and resumes the book.
 6. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
 7. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
 8. Read the battery voltage at full charge and near empty and compare with the reported percentage.
 
 ## Controls
 
+The layout is turned 180 degrees from the factory one: the power button is at the
+top and the side keys are on the right. Build with `-DPAPERDIY_FLIPPED=0` for the
+factory layout. Which physical key is which is confirmed on the device.
+
+There are two states, on and off. Sleep is the same as off: power is cut, the screen
+keeps its last picture, and a power click brings the last book back.
+
+Power button:
+
 | Input | Action |
 |---|---|
-| Key A, tap | previous page / up |
-| Key B, tap | next page / down |
-| Key A, hold | back |
-| Key B, hold | confirm / menu |
-| Both keys, hold | power |
-| Power button, click | the short-press power action (default: shut down) |
+| Click while off | Turns on and resumes the book (the board's own behavior). |
+| Click while on | Lock on or off. A locked device ignores the side keys. |
+| Hold about 3 s | Sleep now. |
+| Locked for 3 min | Sleep. A running File Transfer or update delays it. |
+| Unlocked, no key for 15 min | Sleep (the usual auto-sleep setting, 15 min by default on this board). |
 
-The power button is wired only to the M5PM1 power chip. The firmware polls it and
-treats a click as a one-tick press. Shutdown asks the PM1 to cut power; if USB keeps
-the board running, either key wakes it from deep sleep.
+Side keys (the top key is the one nearer the power button):
+
+| Key | Tap | Hold (about 0.65 s) | Long hold (about 1.65 s) |
+|---|---|---|---|
+| Top | up, left, previous page | back | main menu |
+| Bottom | down, right, next page | select (in a book: the reader menu) | the screen's long-press action |
+
+An action fires when the key is released, and how long it was held picks which one.
+Waking from sleep is always unlocked.
+
+Status LED (one red LED, on or off only):
+
+- one flash for each accepted key press, and a short tick when a hold mark is crossed;
+- on while the power button is held, with a dark notch at the 3 s mark;
+- two flashes for a key pressed while locked.
+
+The power button is wired only to the M5PM1 power chip. The firmware samples its held
+level every 40 ms. The chip's own double-click power-off is turned off so two quick
+clicks are two clicks. Its long-hold download mode is kept, so keep the 3 s sleep hold
+well under it: the first flash checklist measures this.
 
 ## What differs from other boards
 
@@ -128,6 +155,9 @@ when held; the simulator exposes those four logical buttons directly.
 python3 freeink-sdk/libs/hardware/BoardConfig/test/host/run_paperdiy_boot.py
 sh freeink-sdk/libs/hardware/InputManager/test/host/run_paperdiy.sh
 sh freeink-sdk/libs/hardware/BoardPaperDIY/test/host/run_config.sh
+sh freeink-sdk/libs/hardware/InputManager/test/host/run_press_timeline.sh
+sh freeink-sdk/libs/hardware/InputManager/test/host/run_power_button_tracker.sh
+sh freeink-sdk/libs/hardware/InputManager/test/host/run_led_sequencer.sh
 
 # repository guards and the screenshot harness
 python3 -m unittest discover -s test/quality_guards -p 'test_*.py'
@@ -135,14 +165,16 @@ python3 -m unittest discover -s test/visual/paperdiy -p 'test_*.py'
 python3 -m unittest discover -s test/flasher -p 'test_*.py'
 python3 test/test_remote_button_input.py
 python3 test/test_paperdiy_build_policy.py
+python3 test/test_paperdiy_controls_wiring.py
 node --test test/files_page_keepalive.test.js
 
 # host tests for the update, network and session rules (ctest, from test/)
-ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|SyncSession"
+ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|SyncSession|SyncStartPolicy|PaperDiyControls"
 
 # screenshots and the idle timeout end to end (need the simulator builds)
 python3 test/visual/paperdiy/run_visual.py
 pio run -e simulator_paperdiy_idle && python3 test/sync_session_e2e.py
+python3 test/paperdiy_controls_e2e.py && python3 test/low_battery_sync_e2e.py
 ```
 
 Local checks run through pre-commit:

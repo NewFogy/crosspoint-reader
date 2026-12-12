@@ -66,6 +66,9 @@ jobs:
       - name: Build policy for the PaperDIY envs
         run: python3 test/test_paperdiy_build_policy.py -v
 
+      - name: PaperDIY controls are wired into the firmware
+        run: python3 test/test_paperdiy_controls_wiring.py -v
+
       - name: Page keepalive
         run: node --test test/files_page_keepalive.test.js
 
@@ -198,6 +201,16 @@ jobs:
 
       - name: Sync session idle timeout, end to end
         run: python3 test/sync_session_e2e.py --binary .pio/build/simulator_paperdiy_idle_linux/program -v
+
+      - name: Lock, hold to sleep and status LED, end to end
+        run: python3 test/paperdiy_controls_e2e.py -v
+        env:
+          SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
+
+      - name: Low-battery question before File Transfer, end to end
+        run: python3 test/low_battery_sync_e2e.py -v
+        env:
+          SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
 
       - name: Keep actual and diff images when the comparison fails
         if: failure()
