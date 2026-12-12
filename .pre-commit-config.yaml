@@ -1,0 +1,29 @@
+# Local checks, run on commit. Install with:
+#   pre-commit install --hook-type pre-commit --hook-type commit-msg
+# CI runs the same scripts (.github/workflows/quality.yml).
+repos:
+  - repo: local
+    hooks:
+      - id: commit-message
+        name: commit message format and attribution
+        entry: python3 scripts/quality/check_commit_msg.py
+        language: system
+        stages: [commit-msg]
+      - id: no-attribution
+        name: no tool attribution in staged changes
+        entry: python3 scripts/quality/check_no_ai_markers.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: complexity
+        name: complexity limits on staged C/C++ files
+        entry: python3 scripts/quality/check_complexity.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: clang-format
+        name: clang-format on modified files
+        entry: bin/clang-format-fix -g
+        language: system
+        pass_filenames: false
+        types_or: [c, c++]

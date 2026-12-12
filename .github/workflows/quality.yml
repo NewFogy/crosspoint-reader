@@ -1,0 +1,142 @@
+name: Quality gates
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  history:
+    name: Commit messages and attribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Find the comparison base
+        id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            echo "rev=origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            echo "rev=$BEFORE_SHA" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --no-tags origin develop
+            echo "rev=origin/develop" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: No tool attribution in added lines or commit messages
+        run: python3 scripts/quality/check_no_ai_markers.py --base "${{ steps.base.outputs.rev }}"
+
+      - name: Commit message format
+        run: python3 scripts/quality/check_commit_msg.py --range "${{ steps.base.outputs.rev }}"
+
+  guards:
+    name: Guard script tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install quality tools
+        run: python3 -m pip install -r requirements-quality.txt
+
+      - name: Run guard tests
+        run: python3 -m unittest discover -s test/quality_guards -p 'test_*.py' -v
+
+  complexity:
+    name: Complexity limits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install lizard
+        run: python3 -m pip install lizard==1.26.1
+
+      - name: Check changed C and C++ files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            base="origin/$BASE_REF"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$BEFORE_SHA"
+          else
+            git fetch --no-tags origin develop
+            base="origin/develop"
+          fi
+          python3 scripts/quality/check_complexity.py --base "$base"
+
+  host-tests:
+    name: Host tests (address and UB sanitizers) and clang-tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install quality tools
+        run: python3 -m pip install -r requirements-quality.txt
+
+      - name: Configure with sanitizers
+        run: |
+          cmake -S test -B build/test-asan \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+
+      - name: Build
+        run: cmake --build build/test-asan -j "$(nproc)"
+
+      - name: Run
+        run: ctest --test-dir build/test-asan --output-on-failure -j "$(nproc)"
+
+      - name: clang-tidy on changed files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            base="origin/$BASE_REF"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$BEFORE_SHA"
+          else
+            git fetch --no-tags origin develop
+            base="origin/develop"
+          fi
+          python3 scripts/quality/run_clang_tidy.py --build-dir build/test-asan --base "$base"
