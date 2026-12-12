@@ -85,6 +85,14 @@ class StatusLed(unittest.TestCase):
         self.assertIn("gpio.setStatusLed(out.ledOn);", runtime)
         self.assertNotIn("ledLevel", runtime)
 
+    def test_a_failing_led_write_is_retried_slowly(self):
+        hal = read("lib/hal/HalGPIO.cpp")
+        body = hal.split("bool HalGPIO::setStatusLed", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("controls::RetryGate", body)
+        self.assertIn(".allowed(", body)
+        self.assertIn(".failed(", body)
+        self.assertIn(".succeeded()", body)
+
     def test_the_led_goes_out_before_the_power_is_cut(self):
         power = read("lib/hal/HalPowerManager.cpp")
         block = power.split("FREEINK_DEVICE_PAPERDIY", 2)[-1]
