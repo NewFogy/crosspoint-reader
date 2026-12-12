@@ -40,6 +40,9 @@ ControlsOutput lock(PaperDiyControls& c, unsigned long at) {
 // --- the timings are the spec's ------------------------------------------------------
 
 TEST(PaperDiyControlsSpec, LockedSleepsAfterThreeMinutes) { EXPECT_EQ(controls::LOCK_SLEEP_MS, 3 * MIN); }
+TEST(PaperDiyControlsSpec, ABlockCanDelayTheLockSleepForFifteenMinutesAtMost) {
+  EXPECT_EQ(controls::LOCK_BLOCK_CAP_MS, 15 * MIN);
+}
 TEST(PaperDiyControlsSpec, IdleSleepsAfterFifteenMinutes) { EXPECT_EQ(controls::IDLE_SLEEP_MINUTES, 15); }
 
 // --- the lock --------------------------------------------------------------------------
@@ -90,6 +93,26 @@ TEST(PaperDiyControlsLock, ARunningTransferDelaysTheLockSleep) {
   EXPECT_FALSE(c.step(none(), 10 * MIN + 1, false).sleep);  // the clock restarts when the block ends
   EXPECT_FALSE(c.step(none(), 10 * MIN + 3 * MIN - 1, false).sleep);
   EXPECT_TRUE(c.step(none(), 10 * MIN + 3 * MIN + 1, false).sleep);
+}
+
+// Some screens (Wi-Fi choice, text entry) always ask to stay awake. A locked device
+// cannot use them, so they must not keep it awake for ever on a small battery.
+TEST(PaperDiyControlsLock, ABlockThatNeverEndsStillSleepsAtTheCap) {
+  PaperDiyControls c;
+  lock(c, 5 * SEC);
+  for (unsigned long t = 5 * SEC; t < 5 * SEC + controls::LOCK_BLOCK_CAP_MS; t += 30 * SEC) {
+    EXPECT_FALSE(c.step(none(), t, true).sleep) << "at " << t;
+  }
+  EXPECT_FALSE(c.step(none(), 5 * SEC + controls::LOCK_BLOCK_CAP_MS - 1, true).sleep);
+  EXPECT_TRUE(c.step(none(), 5 * SEC + controls::LOCK_BLOCK_CAP_MS, true).sleep);
+}
+
+TEST(PaperDiyControlsLock, TheCapCountsFromTheLockNotFromTheLastBlock) {
+  PaperDiyControls c;
+  lock(c, 0);
+  EXPECT_FALSE(c.step(none(), 1 * MIN, true).sleep);
+  EXPECT_FALSE(c.step(none(), 14 * MIN, true).sleep);  // each block restarts the 3 minutes...
+  EXPECT_TRUE(c.step(none(), 15 * MIN, true).sleep);   // ...but not the cap
 }
 
 TEST(PaperDiyControlsLock, WorksAcrossTheMillisWrap) {
