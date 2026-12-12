@@ -135,8 +135,13 @@ class ReaderQuickFlip(unittest.TestCase):
         self.assertIn("flipScreenValueLabel()", row[1])
         self.assertIn("toggleFlipScreen()", row[2])
 
-    def test_the_result_handler_knows_the_action(self):
-        self.assertIn("MenuAction::FLIP_SCREEN", self.reader)
+    def test_the_result_handler_leaves_it_to_the_menu(self):
+        # Both menus flip in place, so the confirm handler must not treat it as a leaf action.
+        helper = re.search(r"static bool isHandledInPlace\(.*?\n\}", self.reader, re.DOTALL)
+        self.assertIsNotNone(helper)
+        self.assertIn("MA::FLIP_SCREEN", helper.group(0))
+        confirm = self.reader.split("void EpubReaderActivity::onReaderMenuConfirm", 1)[1]
+        self.assertTrue(confirm.lstrip().split("{", 1)[1].lstrip().startswith("if (isHandledInPlace(action)) return;"))
 
 
 class StatusLed(unittest.TestCase):
