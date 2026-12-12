@@ -635,8 +635,7 @@ void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 void HomeActivity::onFileTransferOpen() {
   uint16_t battery = 0;
   const bool batteryKnown = powerManager.readBatteryPercentage(battery);
-  if (sync_start_policy::adviceFor(batteryKnown, battery, gpio.isUsbConnected()) ==
-      sync_start_policy::Advice::Start) {
+  if (sync_start_policy::adviceFor(batteryKnown, battery, gpio.isUsbConnected()) == sync_start_policy::Advice::Start) {
     activityManager.goToFileTransfer();
     return;
   }
