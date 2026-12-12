@@ -65,7 +65,7 @@ class PowerSettings(unittest.TestCase):
     def test_the_power_button_actions_are_hidden_on_the_paperdiy(self):
         # The power button locks and sleeps there; an action bound to it would silently do nothing.
         settings = read("src/SettingsList.cpp")
-        helper = re.search(r"static void emitPowerButtonSettings\(.*?\n\}", settings, re.DOTALL)
+        helper = re.search(r"static void emitBoardSettings\(.*?\n\}", settings, re.DOTALL)
         self.assertIsNotNone(helper, "the helper that emits the board settings is missing")
         body = helper.group(0)
         self.assertLess(body.index("isPaperDiy()"), body.index("buildShortPowerButtonSetting()"))
@@ -103,7 +103,40 @@ class OrientationSettings(unittest.TestCase):
         yaml = read("lib/I18n/translations/english.yaml")
         for key in ("STR_SCREEN_ORIENTATION", "STR_POWER_BUTTON_TOP", "STR_POWER_BUTTON_BOTTOM",
                     "STR_REVERSE_SIDE_KEYS", "STR_FLIP_SCREEN"):
-            self.assertRegex(yaml, rf"^{key}: ", f"{key} is missing")
+            self.assertRegex(yaml, rf"(?m)^{key}: ", f"{key} is missing")
+
+
+class ReaderQuickFlip(unittest.TestCase):
+    """The book's menu has a quick Flip screen action, on the PaperDIY only."""
+
+    def setUp(self):
+        self.header = read("src/activities/reader/EpubReaderMenuActivity.h")
+        self.menu = read("src/activities/reader/EpubReaderMenuActivity.cpp")
+        self.reader = read("src/activities/reader/EpubReaderActivity.cpp")
+
+    def test_the_action_exists_with_one_shared_toggle(self):
+        self.assertIn("FLIP_SCREEN", self.header)
+        self.assertIn("static void toggleFlipScreen()", self.header)
+        self.assertIn("static StrId flipScreenValueLabel()", self.header)
+
+    def test_only_the_paperdiy_is_offered_it(self):
+        add = re.search(r"if \(BoardConfig::isPaperDiy\(\)\) \{?\s*items\.push_back\(\{MenuAction::FLIP_SCREEN, StrId::STR_FLIP_SCREEN\}\);", self.menu)
+        self.assertIsNotNone(add, "the PaperDIY-only Flip screen item is missing from buildMenuItems")
+
+    def test_the_list_menu_flips_in_place(self):
+        block = self.menu.split("selectedAction == MenuAction::FLIP_SCREEN", 1)[1].split("return;", 1)[0]
+        self.assertIn("toggleFlipScreen()", block)
+        self.assertIn("action == MenuAction::FLIP_SCREEN", self.menu)  # its row shows the current choice
+        self.assertIn("flipScreenValueLabel()", self.menu)
+
+    def test_the_toolbar_menu_flips_in_place_too(self):
+        row = self.reader.split("case MA::FLIP_SCREEN:", 2)
+        self.assertGreaterEqual(len(row), 3, "the More panel needs a value case and an action case")
+        self.assertIn("flipScreenValueLabel()", row[1])
+        self.assertIn("toggleFlipScreen()", row[2])
+
+    def test_the_result_handler_knows_the_action(self):
+        self.assertIn("MenuAction::FLIP_SCREEN", self.reader)
 
 
 class StatusLed(unittest.TestCase):
