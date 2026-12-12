@@ -1,6 +1,7 @@
 #include "EpubReaderMenuActivity.h"
 
 #include <BlePageTurner.h>
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalFrontlight.h>
 #include <I18n.h>
@@ -90,6 +91,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
     items.push_back({MenuAction::DICTIONARY, StrId::STR_LOOKUP});
   }
   items.push_back({MenuAction::ROTATE_SCREEN, StrId::STR_ORIENTATION});
+  if (BoardConfig::isPaperDiy()) items.push_back({MenuAction::FLIP_SCREEN, StrId::STR_FLIP_SCREEN});
   items.push_back({MenuAction::AUTO_PAGE_TURN, StrId::STR_AUTO_TURN_PAGES_PER_MIN});
   items.push_back({MenuAction::GO_TO_PERCENT, StrId::STR_GO_TO_PERCENT});
   items.push_back({MenuAction::SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON});
@@ -128,6 +130,15 @@ bool EpubReaderMenuActivity::handleHomeGesture() {
   return true;
 }
 
+StrId EpubReaderMenuActivity::flipScreenValueLabel() {
+  return SETTINGS.paperDiyPowerTop != 0 ? StrId::STR_POWER_BUTTON_TOP : StrId::STR_POWER_BUTTON_BOTTOM;
+}
+
+void EpubReaderMenuActivity::toggleFlipScreen() {
+  SETTINGS.paperDiyPowerTop = SETTINGS.paperDiyPowerTop != 0 ? 0 : 1;
+  SETTINGS.saveToFile();
+}
+
 void EpubReaderMenuActivity::activateIndex(const int index) {
   if (optionPopup.isActive()) return;
   // The activated row leaves this screen (popup or finish); a lingering flash
@@ -157,6 +168,12 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
                        selectedPageTurnOption = idx;
                        requestUpdate();
                      });
+    requestUpdate();
+    return;
+  }
+
+  if (selectedAction == MenuAction::FLIP_SCREEN) {
+    toggleFlipScreen();
     requestUpdate();
     return;
   }
@@ -232,6 +249,8 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
     const auto action = menuItems[i].action;
     if (action == MenuAction::ROTATE_SCREEN) {
       menuRowItems[i].value = I18N.get(orientationLabels[pendingOrientation]);
+    } else if (action == MenuAction::FLIP_SCREEN) {
+      menuRowItems[i].value = I18N.get(flipScreenValueLabel());
     } else if (action == MenuAction::AUTO_PAGE_TURN) {
       menuRowItems[i].value = pageTurnLabels[selectedPageTurnOption];
     } else if (action == MenuAction::NIGHT_MODE) {

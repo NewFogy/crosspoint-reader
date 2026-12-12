@@ -207,6 +207,11 @@ jobs:
         env:
           SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
 
+      - name: Screen orientation setting and quick flip, end to end
+        run: python3 test/paperdiy_orientation_e2e.py -v
+        env:
+          SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
+
       - name: Low-battery question before File Transfer, end to end
         run: python3 test/low_battery_sync_e2e.py -v
         env:

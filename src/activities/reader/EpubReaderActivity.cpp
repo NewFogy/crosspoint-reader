@@ -1349,6 +1349,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       break;
     }
     case EpubReaderMenuActivity::MenuAction::BLUETOOTH:
+    case EpubReaderMenuActivity::MenuAction::FLIP_SCREEN:
     case EpubReaderMenuActivity::MenuAction::NIGHT_MODE:
       // Handled in-place by EpubReaderMenuActivity so its On/Off value updates
       // without closing the menu.
@@ -3332,6 +3333,8 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
   switch (moreItems[row].action) {
     case MA::ROTATE_SCREEN:
       return I18N.get(kOrient[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]);
+    case MA::FLIP_SCREEN:
+      return I18N.get(EpubReaderMenuActivity::flipScreenValueLabel());
     case MA::AUTO_PAGE_TURN:
       return (autoTurnOption == 0 || autoTurnOption >= static_cast<int>(std::size(PAGE_TURN_RATES)))
                  ? std::string(tr(STR_STATE_OFF))
@@ -3385,6 +3388,10 @@ void EpubReaderActivity::activateMoreRow(int row) {
         renderOverlay();
         pushOverlayRefresh();
       }
+      return;
+    case MA::FLIP_SCREEN:
+      EpubReaderMenuActivity::toggleFlipScreen();
+      requestUpdate();
       return;
     case MA::NIGHT_MODE:
       SETTINGS.screenInverted = SETTINGS.screenInverted == 0 ? 1 : 0;
