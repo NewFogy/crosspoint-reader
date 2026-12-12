@@ -157,7 +157,6 @@ sh freeink-sdk/libs/hardware/InputManager/test/host/run_paperdiy.sh
 sh freeink-sdk/libs/hardware/BoardPaperDIY/test/host/run_config.sh
 sh freeink-sdk/libs/hardware/InputManager/test/host/run_press_timeline.sh
 sh freeink-sdk/libs/hardware/InputManager/test/host/run_power_button_tracker.sh
-sh freeink-sdk/libs/hardware/InputManager/test/host/run_led_sequencer.sh
 
 # repository guards and the screenshot harness
 python3 -m unittest discover -s test/quality_guards -p 'test_*.py'

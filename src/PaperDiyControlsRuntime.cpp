@@ -4,7 +4,6 @@
 
 bool paperDiyControlsStep(HalGPIO& gpio, const unsigned long nowMs, const bool sleepBlocked) {
   static controls::PaperDiyControls rules;
-  static bool ledLevel = false;
 
   controls::ControlsInput in;
   in.powerClicked = gpio.wasPowerClicked();
@@ -17,9 +16,7 @@ bool paperDiyControlsStep(HalGPIO& gpio, const unsigned long nowMs, const bool s
 
   const controls::ControlsOutput out = rules.step(in, nowMs, sleepBlocked);
   gpio.setInputMasked(out.maskInput);
-  if (out.ledOn != ledLevel) {
-    ledLevel = out.ledOn;
-    gpio.setStatusLed(ledLevel);
-  }
+  // HalGPIO remembers the level and retries a write that failed, so ask every frame.
+  gpio.setStatusLed(out.ledOn);
   return out.sleep;
 }

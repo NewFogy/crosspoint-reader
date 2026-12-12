@@ -126,7 +126,8 @@ class HalGPIO {
   // Hides every button from the rest of the firmware (the raw feedback above
   // still reports). Used while the controls are locked.
   void setInputMasked(bool masked);
-  // Switches the red status LED. False when the board has none.
+  // Switches the red status LED. True once the level is applied (or already was);
+  // false when the board has none or the write failed, so call it again to retry.
   bool setStatusLed(bool on);
   // True once since the last call if the touch controller signalled a report
   // (GT911 INT edge). Lets an idle wait end on a touch as it does on a button.

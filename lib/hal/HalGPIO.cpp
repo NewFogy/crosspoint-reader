@@ -252,13 +252,13 @@ void HalGPIO::setInputMasked(bool masked) { inputMasked = masked; }
 bool HalGPIO::setStatusLed(bool on) {
 #if FREEINK_DEVICE_PAPERDIY
   if (!BoardConfig::isPaperDiy()) return false;
+  // The first call always writes, so a LED left on by an earlier run goes out at boot.
   static bool known = false;
   static bool lastLevel = false;
-  if (!known || on != lastLevel) {
-    if (!freeink::paperdiy::setStatusLed(on)) return true;  // retried on the next change
-    known = true;
-    lastLevel = on;
-  }
+  if (known && on == lastLevel) return true;
+  if (!freeink::paperdiy::setStatusLed(on)) return false;  // the next call tries again
+  known = true;
+  lastLevel = on;
   return true;
 #else
   (void)on;

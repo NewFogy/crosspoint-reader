@@ -164,6 +164,8 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
 #if FREEINK_DEVICE_PAPERDIY
   // The panel supply is a PM1 GPIO that deep sleep would leave on.
   freeink::paperdiy::setEpdPower(false);
+  // The PM1 keeps the LED bit through a USB-powered sleep, so put the LED out first.
+  freeink::paperdiy::setStatusLed(false);
 #endif
   // Its power button is behind the M5PM1 PMIC rather than an ESP GPIO, so
   // normal GPIO deep sleep would have no wake source. Ask the PMIC to shut the
