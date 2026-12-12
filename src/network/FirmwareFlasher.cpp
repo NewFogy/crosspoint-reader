@@ -168,8 +168,9 @@ Result validateImageFile(const char* sdPath, size_t partitionSize) {
   uint8_t xorAccum = CHECKSUM_SEED;
   size_t pos = HEADER_SIZE;
   // Board tag: scanned from the same segment stream the hash pass already
-  // reads, so the check is free of extra I/O. Only a present-and-mismatched
-  // tag rejects; untagged images (forks, other projects) pass.
+  // reads, so the check is free of extra I/O. A tag naming another board always
+  // rejects; an image with no tag is rejected only when the build requires one
+  // (the PaperDIY builds do, spec R4).
   board_tag::Scanner tagScanner;
 
   for (uint8_t i = 0; i < segCount; i++) {
@@ -207,8 +208,15 @@ Result validateImageFile(const char* sdPath, size_t partitionSize) {
     pos += dataLen;
   }
 
-  if (tagScanner.mismatch()) {
+  if (tagScanner.verdict() == board_tag::Verdict::WrongBoard) {
     LOG_ERR("FLASH", "validate: wrong board: image=%s device=%.*s", tagScanner.foundName(),
+            static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
+    mbedtls_sha256_free(&shaCtx);
+    file.close();
+    return Result::WRONG_BOARD;
+  }
+  if (tagScanner.verdict() == board_tag::Verdict::Untagged) {
+    LOG_ERR("FLASH", "validate: image has no board tag; this build only installs images tagged %.*s",
             static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
     mbedtls_sha256_free(&shaCtx);
     file.close();
