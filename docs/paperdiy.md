@@ -29,17 +29,29 @@ Record each result so the unverified items in the SDK notes can be closed.
 5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode, and the sleep hold must end well before it.
 6. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
 7. A power click while the device is off turns it on and resumes the book.
-8. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
-9. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
-10. Read the battery voltage at full charge and near empty and compare with the reported percentage.
+8. Orientation: Settings > Display > Screen orientation and the book menu's Flip screen turn the picture 180 degrees without a restart, the keys trade places with it, and Reverse side keys trades them once more. The sleep screen follows the setting too.
+9. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
+10. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
+11. Read the battery voltage at full charge and near empty and compare with the reported percentage.
 
 ## Controls
 
-The layout is turned 180 degrees from the factory one: the power button is at the
-top and the side keys are on the right. Build with `-DPAPERDIY_FLIPPED=0` for the
-factory layout. Which physical key is which is still to be confirmed on the device
+The default layout is turned 180 degrees from the factory one: the power button is at
+the top and the side keys are on the right. You can change this at any time:
+
+- **Settings > Display > Screen orientation**: power button on top or on the bottom. The
+  screen turns 180 degrees and the two side keys trade places with it, so the key nearer
+  the power button is always "up".
+- **Settings > Controls > Reverse side keys**: trades the two keys once more, if they turn out
+  to be wired the other way round.
+- **In a book: menu > Flip screen** is the quick way to do the same thing as Screen
+  orientation without leaving the page.
+
+The choice is saved. `-DPAPERDIY_FLIPPED=0` makes the factory layout the default instead.
+The screen turns while the device runs (no restart); the first flash checks that this works
+on the panel. Which physical key is which is still to be confirmed on the device
 (checklist item 3). Everything in this section is the intended behavior; checklist items
-5 to 7 confirm the power button, lock and LED parts.
+5 to 8 confirm the power button, lock, LED and orientation parts.
 
 There are two states, on and off. Sleep is the same as off: power is cut, the screen
 keeps its last picture, and a power click brings the last book back.
