@@ -124,11 +124,39 @@ LOW_BATTERY_SESSION = [
     ("wait", "SCREEN:.*Battery is low"),
     ("shot", "10-low-battery-popup"),
 ]
+# Open the book and its menu: the quick Flip screen row sits in it on the PaperDIY.
+MENU_SESSION = [
+    ("wait", "Entering activity: Home"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*books"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*morning-train"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*notebook"),
+    ("key", "ENTER"),
+    ("wait", "Entering activity: EpubReaderMenu"),
+    ("shot", "11-reader-menu"),
+]
+# Settings > Display: the Screen orientation row.
+DISPLAY_SETTINGS_SESSION = [
+    ("wait", "Entering activity: Home"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Connectivity"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Screen orientation"),
+    ("shot", "12-display-settings"),
+]
 SESSIONS = {
     "reader": READER_SESSION,
     "settings": SETTINGS_SESSION,
     "transfer": TRANSFER_SESSION,
     "lowbattery": LOW_BATTERY_SESSION,
+    "menu": MENU_SESSION,
+    "displaysettings": DISPLAY_SETTINGS_SESSION,
 }
 # Extra simulator environment for the sessions that need a particular device state.
 SESSION_ENV = {"lowbattery": {"CROSSPOINT_SIM_BATTERY": "15", "CROSSPOINT_SIM_USB": "0"}}
