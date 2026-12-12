@@ -18,6 +18,7 @@ PAPERDIY_ENVS = ("env:paperdiy", "env:paperdiy-gh_release", "env:paperdiy-gh_rel
 RELEASE_FLAG = '-DCROSSPOINT_RELEASE_REPO=\\"NewFogy/crosspoint-reader\\"'
 NO_BACKGROUND_FLAG = "-DCROSSPOINT_NO_BACKGROUND_NETWORK=1"
 REQUIRE_TAG_FLAG = "-DCROSSPOINT_REQUIRE_BOARD_TAG=1"
+AVOID_RESTART_FLAG = "-DCROSSPOINT_AVOID_HEAP_RESTART=1"
 REFERENCE = re.compile(r"\$\{([^.}]+(?:\.[^.}]+)?)\.([^}]+)\}")
 
 
@@ -76,6 +77,12 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertIn(REQUIRE_TAG_FLAG, flags(self.parser, env))
 
+    def test_every_paperdiy_env_avoids_the_heap_cleanup_restart(self):
+        # Owner decision: the device never restarts itself after a Wi-Fi session.
+        for env in PAPERDIY_ENVS:
+            with self.subTest(env=env):
+                self.assertIn(AVOID_RESTART_FLAG, flags(self.parser, env))
+
     def test_every_paperdiy_env_selects_the_paperdiy_device(self):
         for env in PAPERDIY_ENVS:
             with self.subTest(env=env):
@@ -95,6 +102,7 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
                 self.assertNotIn("CROSSPOINT_RELEASE_REPO", joined)
                 self.assertNotIn("CROSSPOINT_NO_BACKGROUND_NETWORK", joined)
                 self.assertNotIn("CROSSPOINT_REQUIRE_BOARD_TAG", joined)
+                self.assertNotIn("CROSSPOINT_AVOID_HEAP_RESTART", joined)
 
 
 class ResolverTest(unittest.TestCase):

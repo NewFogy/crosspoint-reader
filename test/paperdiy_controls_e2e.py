@@ -34,13 +34,14 @@ def binary_path():
     return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY))).resolve()
 
 
-def run(script, settle_s):
+def run(script, settle_s, extra_env=None):
     """Runs the firmware on the script and returns everything it printed."""
     with tempfile.TemporaryDirectory(prefix="controls-e2e-") as folder:
         root = Path(folder)
         (root / "fs_" / "books").mkdir(parents=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CROSSPOINT_SIM_")}
         env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT=script)
+        env.update(extra_env or {})
         process = subprocess.Popen(
             [str(binary_path())], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         )
@@ -97,6 +98,21 @@ class PaperDiyControlsE2E(unittest.TestCase):
             10,
         )
         self.assertTrue(entered(unlocked, NETWORK_SCREEN), unlocked[-1500:])
+
+    def test_ending_a_file_transfer_session_does_not_restart_or_unlock(self):
+        # Home -> File Transfer -> Create Hotspot (as in sync_session_e2e), lock the device while the
+        # server runs, wait for the 4 s idle limit to end the session, then press a key.
+        # The device must not restart (that would also drop the lock): the key is refused with
+        # the two-flash warning, so the LED comes on three times in all (lock click + refusal).
+        script = (
+            f"{HOME};300:DOWN;700:DOWN;1100:ENTER;"
+            "0:WAIT:Entering activity: NetworkModeSelection;800:DOWN;1200:DOWN;1600:ENTER;"
+            "0:WAIT:Web server started;500:P:80;0:WAIT:ending the sync session;1500:DOWN;3500:QUIT"
+        )
+        out = run(script, 30, {"CROSSPOINT_SIM_HTTP_PORT": "18093"})
+        self.assertIn("ending the sync session", out)
+        self.assertNotIn("Silent restart", out, out[-1500:])
+        self.assertEqual(pulses(led_levels(out)), 3, out[-1500:])
 
     def test_a_second_click_unlocks(self):
         out = run(f"{HOME};300:P:80;1000:P:80;1700:DOWN;3000:QUIT", 6)
