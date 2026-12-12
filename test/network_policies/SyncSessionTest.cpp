@@ -1,0 +1,111 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+
+#include "network/SyncSession.h"
+
+namespace {
+constexpr uint32_t LIMIT = 5UL * 60UL * 1000UL;
+}
+
+TEST(SyncSession, DefaultLimitIsFiveMinutes) {
+  EXPECT_EQ(SyncSession::DEFAULT_IDLE_LIMIT_MS, LIMIT);
+  EXPECT_EQ(SyncSession().idleLimitMs(), LIMIT);
+}
+
+TEST(SyncSession, NotExpiredBeforeItStarts) {
+  const SyncSession session;
+  EXPECT_FALSE(session.expired(10 * LIMIT));
+}
+
+TEST(SyncSession, ExpiresExactlyAtTheLimit) {
+  SyncSession session;
+  session.start(1000);
+  EXPECT_FALSE(session.expired(1000 + LIMIT - 1));
+  EXPECT_TRUE(session.expired(1000 + LIMIT));
+  EXPECT_TRUE(session.expired(1000 + LIMIT + 1));
+}
+
+TEST(SyncSession, ActivityRestartsTheClock) {
+  SyncSession session;
+  session.start(0);
+  session.noteActivity(LIMIT - 10);
+  EXPECT_FALSE(session.expired(LIMIT + 5000));
+  EXPECT_TRUE(session.expired(2 * LIMIT - 10));
+}
+
+TEST(SyncSession, AnOlderReportDoesNotShortenTheSession) {
+  SyncSession session;
+  session.start(0);
+  session.noteActivity(100000);
+  session.noteActivity(50000);
+  EXPECT_EQ(session.remainingMs(100000), LIMIT);
+}
+
+TEST(SyncSession, NeverExpiresWhileATransferRuns) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 1000);
+  EXPECT_FALSE(session.expired(10 * LIMIT));
+  EXPECT_TRUE(session.busy());
+}
+
+TEST(SyncSession, IdleTimeRestartsWhenTheTransferEnds) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 1000);
+  const uint32_t finished = 3 * LIMIT;
+  session.setBusy(false, finished);
+  EXPECT_FALSE(session.expired(finished + LIMIT - 1));
+  EXPECT_TRUE(session.expired(finished + LIMIT));
+}
+
+TEST(SyncSession, StartingAgainClearsBusy) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 10);
+  session.start(5000);
+  EXPECT_FALSE(session.busy());
+  EXPECT_TRUE(session.expired(5000 + LIMIT));
+}
+
+TEST(SyncSession, RemainingTimeCountsDown) {
+  SyncSession session;
+  session.start(0);
+  EXPECT_EQ(session.remainingMs(0), LIMIT);
+  EXPECT_EQ(session.remainingMs(60000), LIMIT - 60000);
+  EXPECT_EQ(session.remainingMs(LIMIT), 0u);
+  EXPECT_EQ(session.remainingMs(LIMIT + 99), 0u);
+}
+
+TEST(SyncSession, ZeroLimitDisablesTheTimeout) {
+  SyncSession session(0);
+  session.start(0);
+  EXPECT_FALSE(session.expired(UINT32_MAX));
+}
+
+TEST(SyncSession, ACustomLimitIsHonoured) {
+  SyncSession session(2000);
+  session.start(0);
+  EXPECT_FALSE(session.expired(1999));
+  EXPECT_TRUE(session.expired(2000));
+}
+
+TEST(SyncSession, SurvivesTheClockWrappingAround) {
+  SyncSession session;
+  const uint32_t nearWrap = UINT32_MAX - 1000;
+  session.start(nearWrap);
+  EXPECT_FALSE(session.expired(nearWrap + LIMIT - 1));  // wraps past zero
+  EXPECT_TRUE(session.expired(nearWrap + LIMIT));
+  session.noteActivity(nearWrap + 5000);  // newer, across the wrap
+  EXPECT_FALSE(session.expired(nearWrap + LIMIT));
+  EXPECT_TRUE(session.expired(nearWrap + 5000 + LIMIT));
+}
+
+TEST(SyncSession, CallsBeforeStartDoNothing) {
+  SyncSession session;
+  session.setBusy(true, 5);
+  session.noteActivity(5);
+  EXPECT_FALSE(session.busy());
+  EXPECT_FALSE(session.expired(10 * LIMIT));
+}

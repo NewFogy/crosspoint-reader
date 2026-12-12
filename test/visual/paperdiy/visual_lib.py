@@ -101,7 +101,22 @@ SETTINGS_SESSION = [
     ("wait", "SCREEN:.*Connectivity"),
     ("shot", "07-settings"),
 ]
-SESSIONS = {"reader": READER_SESSION, "settings": SETTINGS_SESSION}
+# Home -> File Transfer -> Create Hotspot: the server screen with its address and idle note.
+TRANSFER_SESSION = [
+    ("wait", "Entering activity: Home"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "Entering activity: NetworkModeSelection"),
+    ("shot", "08-transfer-mode-choice"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Wi-Fi turns off"),
+    ("shot", "09-transfer-running"),
+]
+SESSIONS = {"reader": READER_SESSION, "settings": SETTINGS_SESSION, "transfer": TRANSFER_SESSION}
+HTTP_PORT = 18095  # the simulator's web server; away from 8080, which other tools use
 SETTLE_MS = 350  # let the renderer finish before a screenshot or the next key
 
 
@@ -141,6 +156,7 @@ def run_session(binary, steps, out_dir, timeout=180):
             os.environ,
             SDL_VIDEODRIVER="dummy",
             CROSSPOINT_SIM_SD=sd,
+            CROSSPOINT_SIM_HTTP_PORT=str(HTTP_PORT),
             CROSSPOINT_SIM_SCREEN_TEXT="1",
             CROSSPOINT_SIM_INPUT_SCRIPT=compile_script(steps, out_dir),
         )

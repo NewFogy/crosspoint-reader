@@ -1,0 +1,25 @@
+# One source, several build variants: the release repo and the background-network
+# switch are compile-time flags, so each value is checked in its own executable.
+function(add_policy_test name source)
+  cmake_parse_arguments(P "" "" "DEFINES" ${ARGN})
+  add_executable(${name} ${source})
+  target_include_directories(${name} PRIVATE ${REPO_ROOT}/src)
+  target_compile_definitions(${name} PRIVATE ${P_DEFINES})
+  target_link_libraries(${name} PRIVATE crosspoint_test_common GTest::gtest_main)
+  gtest_discover_tests(${name})
+endfunction()
+
+add_policy_test(ReleaseSourceDefaultTest ReleaseSourceTest.cpp
+  DEFINES "EXPECT_REPO=\"crosspoint-reader/crosspoint-reader\"")
+add_policy_test(ReleaseSourceForkTest ReleaseSourceTest.cpp
+  DEFINES "CROSSPOINT_RELEASE_REPO=\"Owner/some-fork\"" "EXPECT_REPO=\"Owner/some-fork\"")
+
+add_policy_test(NetworkPolicyDefaultTest NetworkPolicyTest.cpp DEFINES EXPECT_ALLOWED=1)
+add_policy_test(NetworkPolicyOffTest NetworkPolicyTest.cpp
+  DEFINES CROSSPOINT_NO_BACKGROUND_NETWORK=1 EXPECT_ALLOWED=0)
+add_policy_test(NetworkPolicyExplicitOnTest NetworkPolicyTest.cpp
+  DEFINES CROSSPOINT_NO_BACKGROUND_NETWORK=0 EXPECT_ALLOWED=1)
+
+add_policy_test(UpdatePolicyTest UpdatePolicyTest.cpp)
+
+add_policy_test(SyncSessionTest SyncSessionTest.cpp)
