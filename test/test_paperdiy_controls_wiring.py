@@ -61,10 +61,24 @@ class IdleDefault(unittest.TestCase):
         self.assertRegex(settings, r"#else\s+uint8_t sleepTimeoutMinutes = 10;")
 
 
-class SimulatorBuild(unittest.TestCase):
-    def test_the_simulator_can_find_the_sdk_led_header(self):
-        ini = read("platformio.simulator.ini")
-        self.assertIn("-Ifreeink-sdk/libs/hardware/InputManager/include", ini)
+class StatusLed(unittest.TestCase):
+    def test_the_level_is_given_to_the_hal_every_frame(self):
+        # HalGPIO remembers the level and retries a failed write, so the caller must not
+        # cache it too: a cached level would hide the retry for ever.
+        runtime = read("src/PaperDiyControlsRuntime.cpp")
+        self.assertIn("gpio.setStatusLed(out.ledOn);", runtime)
+        self.assertNotIn("ledLevel", runtime)
+
+    def test_the_led_goes_out_before_the_power_is_cut(self):
+        power = read("lib/hal/HalPowerManager.cpp")
+        block = power.split("FREEINK_DEVICE_PAPERDIY", 2)[-1]
+        led = block.index("setStatusLed(false)")
+        shutdown = block.index("requestShutdown")
+        self.assertLess(led, shutdown)
+
+    def test_the_sequencer_is_a_firmware_header(self):
+        self.assertTrue((ROOT / "src/util/LedSequencer.h").is_file())
+        self.assertNotIn("InputManager/include", read("platformio.simulator.ini"))
 
 
 if __name__ == "__main__":
