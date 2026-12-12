@@ -5,10 +5,12 @@
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
+#include <Logging.h>
 #include <Memory.h>
 #include <Txt.h>
 #include <Utf8.h>
@@ -24,8 +26,10 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/SyncStartPolicy.h"
 #include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
@@ -628,7 +632,26 @@ void HomeActivity::onLibraryOpen() { activityManager.goToLibrary(); }
 
 void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 
-void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
+void HomeActivity::onFileTransferOpen() {
+  uint16_t battery = 0;
+  const bool batteryKnown = powerManager.readBatteryPercentage(battery);
+  if (sync_start_policy::adviceFor(batteryKnown, battery, gpio.isUsbConnected()) ==
+      sync_start_policy::Advice::Start) {
+    activityManager.goToFileTransfer();
+    return;
+  }
+  // Wi-Fi drains a small battery fast: ask first, and let the owner go on.
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_LOW_BATTERY_SYNC_HEADING),
+                                                              tr(STR_LOW_BATTERY_SYNC_BODY));
+  if (!confirmation) {
+    LOG_ERR("HOME", "OOM: low-battery confirmation");
+    activityManager.goToFileTransfer();
+    return;
+  }
+  startActivityForResult(std::move(confirmation), [](const ActivityResult& result) {
+    if (!result.isCancelled) activityManager.goToFileTransfer();
+  });
+}
 
 void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 
