@@ -1277,6 +1277,8 @@ int EpubReaderActivity::currentTocIndex() const {
 }
 
 // Actions the menu handles in place so its On/Off or choice value updates without closing it.
+// A new MenuAction is a leaf action unless it is listed here, so give it a case in the
+// switch below: that switch has a default, so the compiler will not remind you.
 static bool isHandledInPlace(EpubReaderMenuActivity::MenuAction action) {
   using MA = EpubReaderMenuActivity::MenuAction;
   return action == MA::BLUETOOTH || action == MA::FLIP_SCREEN || action == MA::NIGHT_MODE || action == MA::FRONTLIGHT;

@@ -1,12 +1,16 @@
 #include "PaperDiyControlsRuntime.h"
 
 #include <BoardConfig.h>
+#include <GfxRenderer.h>
 #include <HalDisplay.h>
 
 #include "CrossPointSettings.h"
 #include "activities/ActivityManager.h"
+#include "activities/RenderLock.h"
 #include "util/PaperDiyControls.h"
 #include "util/PaperDiyOrientation.h"
+
+extern GfxRenderer renderer;  // defined in main.cpp
 
 namespace {
 constexpr bool BUILD_DEFAULT_POWER_TOP = PAPERDIY_FLIPPED != 0;
@@ -20,8 +24,16 @@ void applyOrientation(HalGPIO& gpio) {
       SETTINGS.paperDiyPowerTop != 0, SETTINGS.paperDiyReverseKeys != 0, BUILD_DEFAULT_POWER_TOP);
   if (wanted.swapKeys != applied.swapKeys) gpio.setKeysSwapped(wanted.swapKeys);
   if (wanted.rotation != applied.rotation) {
-    display.setPanelRotation(wanted.rotation);
-    activityManager.handleForcedRefresh();  // draw the whole screen again, the right way up
+    {
+      RenderLock lock;  // the render task pushes frames under this lock; do not turn the panel mid-push
+      display.setPanelRotation(wanted.rotation);
+    }
+    // Draw the whole screen again, the right way up. Only the reader redraws by itself; on any
+    // other screen the picture already in the frame buffer is pushed again.
+    if (!activityManager.handleForcedRefresh()) {
+      RenderLock lock;
+      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+    }
   }
   applied = wanted;
 }
