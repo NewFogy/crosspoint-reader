@@ -215,6 +215,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void buildMoreActions();
   std::string moreRowName(int row) const;
   std::string moreRowValue(int row) const;
+  bool toggleMoreRowInPlace(EpubReaderMenuActivity::MenuAction action);
   void activateMoreRow(int row);
   void openFootnoteSelect(bool reopenMenuOnCancel);
   void openDictionaryWordSelect();
