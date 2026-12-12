@@ -58,6 +58,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/CrossPointWebServer.h"
+#include "network/NetworkPolicy.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
@@ -420,6 +421,8 @@ static std::vector<WifiCredential> pickSleepNetworks() {
 // for not connecting is logged, because sleep itself never reports a failure.
 static bool joinWifiForSleep(const bool showPopup) {
   if (WiFi.status() == WL_CONNECTED) return true;
+  // The owner keeps the radio off unless they open a network screen.
+  if (!network_policy::backgroundNetworkAllowed()) return false;
   // Plugin delivery and book sync both call this; a failed join is not repeated in the same sleep.
   if (sleepJoinFailed) return false;
   sleepJoinFailed = true;

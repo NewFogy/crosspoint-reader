@@ -7,6 +7,7 @@
 #include "NetworkModeSelectionActivity.h"
 #include "activities/Activity.h"
 #include "network/CrossPointWebServer.h"
+#include "network/SyncSession.h"
 
 // Web server activity states
 enum class WebServerActivityState {
@@ -40,6 +41,9 @@ class CrossPointWebServerActivity final : public Activity {
 
   // Web server - owned by this activity
   std::unique_ptr<CrossPointWebServer> webServer;
+
+  // Ends the session, and with it the Wi-Fi radio, after a stretch with no activity.
+  SyncSession session;
 
   // Server status
   std::string connectedIP;

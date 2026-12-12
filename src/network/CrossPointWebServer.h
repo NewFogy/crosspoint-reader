@@ -69,6 +69,14 @@ class CrossPointWebServer {
 
   WsUploadStatus getWsUploadStatus() const;
 
+  // millis() of the latest request, finished request or WebSocket message. Set when
+  // the server starts, so it is never older than the session.
+  unsigned long lastActivityMs() const { return lastActivityAt; }
+
+  // True while a WebSocket upload is writing a file. HTTP uploads and downloads hold
+  // handleClient() until they finish, so only this one is visible between calls.
+  bool uploadInProgress() const;
+
   // An HTTP upload holds handleClient() until its body is read, so this is polled on each chunk.
   // Returning true drops the client: the upload aborts and its partial file is removed.
   void setUploadCancelCheck(std::function<bool()> check) { uploadCancelCheck = std::move(check); }
@@ -76,6 +84,8 @@ class CrossPointWebServer {
  private:
   std::unique_ptr<WebServer> server = nullptr;
   std::unique_ptr<WebSocketsServer> wsServer = nullptr;
+  unsigned long lastActivityAt = 0;
+  void noteActivity() { lastActivityAt = millis(); }
   bool running = false;
   bool apMode = false;  // true when running in AP mode, false for STA mode
   uint16_t port = 80;

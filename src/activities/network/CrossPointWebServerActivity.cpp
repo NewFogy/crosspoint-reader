@@ -324,6 +324,7 @@ void CrossPointWebServerActivity::startWebServer() {
 
   if (webServer->isRunning()) {
     state = WebServerActivityState::SERVER_RUNNING;
+    session.start(millis());
     LOG_DBG("WEBACT", "Web server started successfully");
     lastWifiBars = isApMode ? 0 : barsForRssi(WiFi.RSSI(), 0);
 
@@ -444,6 +445,19 @@ void CrossPointWebServerActivity::loop() {
       onGoHome();
       return;
     }
+
+    // Wi-Fi stays on only while it is being used.
+    if (webServer && webServer->isRunning()) {
+      const uint32_t now = millis();
+      session.noteActivity(webServer->lastActivityMs());
+      session.setBusy(webServer->uploadInProgress(), now);
+      if (session.expired(now)) {
+        LOG_INF("WEBACT", "No activity for %lu s; ending the sync session", session.idleLimitMs() / 1000UL);
+        state = WebServerActivityState::SHUTTING_DOWN;
+        onGoHome();
+        return;
+      }
+    }
   }
 }
 
@@ -540,6 +554,14 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     // Also show hostname URL
     std::string hostnameUrl = std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/";
     renderer.drawCenteredText(SMALL_FONT_ID, startY, hostnameUrl.c_str(), true);
+  }
+
+  if (session.idleLimitMs() != 0) {
+    char note[64];
+    snprintf(note, sizeof(note), tr(STR_SYNC_IDLE_NOTE), static_cast<int>(session.idleLimitMs() / 60000UL));
+    const int noteY = renderer.getScreenHeight() - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID) -
+                      metrics.verticalSpacing;
+    renderer.drawCenteredText(SMALL_FONT_ID, noteY, note, true);
   }
 
   const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");

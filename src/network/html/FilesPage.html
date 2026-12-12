@@ -2689,6 +2689,18 @@
 let failedUploadsGlobal = [];
 let wsConnection = null;
 let isUploadInProgress = false; // Prevent modal close during upload/conversion
+
+// <keepalive>
+// The device closes this session (and turns Wi-Fi off) after 5 idle minutes. A batch
+// can spend longer than that converting files in the browser without asking the
+// device for anything, so ping it while a batch runs. An idle open tab sends nothing,
+// so it never keeps the radio on.
+const KEEPALIVE_MS = 30000;
+function keepAliveTick() {
+  if (isUploadInProgress) fetch('/api/status', { cache: 'no-store' }).catch(function() {});
+}
+setInterval(keepAliveTick, KEEPALIVE_MS);
+// </keepalive>
 let operationCancelled = false; // Set by Cancel to stop conversion loops and upload async handlers
 let uploadGeneration = 0;       // Incremented each uploadFile() call; guards stale restoreAfterCancel()
 let currentUploadWs = null;     // Active WebSocket reference for external abort

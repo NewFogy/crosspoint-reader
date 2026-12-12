@@ -424,6 +424,15 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
   // are answered in handleNotFound().
   server->enableCORS(true);
 
+  // Every request counts as activity at its start and its end, so a long download is
+  // not mistaken for an idle session once it finishes.
+  server->addMiddleware([this](WebServer&, Middleware::Callback next) {
+    noteActivity();
+    const bool handled = next();
+    noteActivity();
+    return handled;
+  });
+
   // Redirect captive-portal checks to the home page so the OS opens it (see
   // https://en.wikipedia.org/wiki/Captive_portal#Detection). This runs before
   // the handlers because WebDAV claims every GET. Checks are GET or HEAD; other
@@ -659,6 +668,8 @@ void CrossPointWebServer::answerDiscovery() const {
   sendto(discoverySocket, message, std::min(static_cast<size_t>(messageLen), sizeof(message) - 1), 0,
          reinterpret_cast<sockaddr*>(&from), fromLen);
 }
+
+bool CrossPointWebServer::uploadInProgress() const { return wsUploadInProgress; }
 
 CrossPointWebServer::WsUploadStatus CrossPointWebServer::getWsUploadStatus() const {
   WsUploadStatus status;
@@ -3071,6 +3082,7 @@ void CrossPointWebServer::wsEventCallback(uint8_t num, WStype_t type, uint8_t* p
 //   3. Server sends TEXT "PROGRESS:<received>:<total>" after each chunk
 //   4. Server sends TEXT "DONE" or "ERROR:<message>" when complete
 void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
+  noteActivity();
   if (num < WEBSOCKETS_SERVER_CLIENT_MAX) wsLastActivity[num] = type == WStype_DISCONNECTED ? 0 : millis();
   switch (type) {
     case WStype_DISCONNECTED:
