@@ -61,6 +61,16 @@ class IdleDefault(unittest.TestCase):
         self.assertRegex(settings, r"#else\s+uint8_t sleepTimeoutMinutes = 10;")
 
 
+class PowerSettings(unittest.TestCase):
+    def test_the_power_button_actions_are_hidden_on_the_paperdiy(self):
+        # The power button locks and sleeps there; an action bound to it would silently do nothing.
+        settings = read("src/SettingsList.cpp")
+        guard = re.search(r"if \(!BoardConfig::isPaperDiy\(\)\) \{(.*?)\n  \}", settings, re.DOTALL)
+        self.assertIsNotNone(guard, "the PaperDIY guard around the power button settings is missing")
+        self.assertIn("buildShortPowerButtonSetting()", guard.group(1))
+        self.assertIn("buildDoublePowerButtonSetting()", guard.group(1))
+
+
 class StatusLed(unittest.TestCase):
     def test_the_level_is_given_to_the_hal_every_frame(self):
         # HalGPIO remembers the level and retries a failed write, so the caller must not
