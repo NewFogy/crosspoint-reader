@@ -63,6 +63,9 @@ class CrossPointWebServerActivity final : public Activity {
   // Cached signal-strength bracket (0..4) for the WiFi indicator.
   int lastWifiBars = 0;
 
+  // Leaves the activity (and turns Wi-Fi off) once the session has been idle too long.
+  void endSessionIfIdle();
+
   void renderServerRunning() const;
   void renderWifiIndicator(int subHeaderTop) const;
 

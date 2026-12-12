@@ -1,6 +1,7 @@
 """Run with python3 test/test_remote_button_input.py (requires a host C++ compiler)."""
 
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -446,7 +447,10 @@ release_guard = main_source.split("  if (mappedInputManager.wasPowerReleaseConsu
     "  const bool powerDoubleClickEnabled =", 1)[0]
 sleep_dispatch = main_source.split("  const bool awaitingClickWindow =", 1)[1].split(
     "#if FREEINK_DEVICE_PAPERMONO", 1)[0]
-dispatch_harness = r"""
+# The shipped helper that names the boards whose power button is a PMIC click.
+pmic_click_helper = re.search(r"static bool powerButtonIsPmicClick\(\) \{[^}]*\}", main_source)
+assert pmic_click_helper, "powerButtonIsPmicClick() not found in src/main.cpp"
+dispatch_harness = pmic_click_helper.group(0) + r"""
 bool slept = false, forwardedRelease = false;
 void enterDeepSleep() { slept = true; }
 #define LOG_DBG(...) ((void)0)

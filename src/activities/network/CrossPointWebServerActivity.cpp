@@ -346,6 +346,17 @@ void CrossPointWebServerActivity::startWebServer() {
   }
 }
 
+void CrossPointWebServerActivity::endSessionIfIdle() {
+  if (!webServer || !webServer->isRunning()) return;
+  const uint32_t now = millis();
+  session.noteActivity(webServer->lastActivityMs());
+  session.setBusy(webServer->uploadInProgress(), now);
+  if (!session.expired(now)) return;
+  LOG_INF("WEBACT", "No activity for %lu s; ending the sync session", session.idleLimitMs() / 1000UL);
+  state = WebServerActivityState::SHUTTING_DOWN;
+  onGoHome();
+}
+
 void CrossPointWebServerActivity::loop() {
   // Handle different states
   if (state == WebServerActivityState::SERVER_RUNNING) {
@@ -446,18 +457,9 @@ void CrossPointWebServerActivity::loop() {
       return;
     }
 
-    // Wi-Fi stays on only while it is being used.
-    if (webServer && webServer->isRunning()) {
-      const uint32_t now = millis();
-      session.noteActivity(webServer->lastActivityMs());
-      session.setBusy(webServer->uploadInProgress(), now);
-      if (session.expired(now)) {
-        LOG_INF("WEBACT", "No activity for %lu s; ending the sync session", session.idleLimitMs() / 1000UL);
-        state = WebServerActivityState::SHUTTING_DOWN;
-        onGoHome();
-        return;
-      }
-    }
+    // Wi-Fi stays on only while it is being used. Keep this the last statement of the
+    // running state: it may leave the activity.
+    endSessionIfIdle();
   }
 }
 

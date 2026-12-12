@@ -84,6 +84,23 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   xSemaphoreGive(modeMutex);
 }
 
+#if FREEINK_DEVICE_PAPERDIY
+// Reached only when the PM1 shutdown did not cut power, which means USB keeps the
+// board running. Either key can then wake it; wait for release first so a held key
+// does not cancel the sleep at once.
+[[noreturn]] static void sleepUntilEitherKey() {
+  const auto& keys = BoardConfig::ACTIVE.input;
+  constexpr unsigned long KEY_RELEASE_TIMEOUT_MS = 5000;
+  const unsigned long waitStart = millis();
+  while ((digitalRead(keys.up) == LOW || digitalRead(keys.down) == LOW) &&
+         millis() - waitStart < KEY_RELEASE_TIMEOUT_MS) {
+    delay(10);
+  }
+  freeink::PowerManager::armWakeOnPins((1ULL << keys.up) | (1ULL << keys.down));
+  freeink::PowerManager::deepSleep();
+}
+#endif
+
 void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton) const {
 #if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO
   // The frontlight driver and touch share I2C; turn the light off before touch
@@ -156,19 +173,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   }
 #endif
 #if FREEINK_DEVICE_PAPERDIY
-  // Still running means USB keeps the board powered. Either key can wake it;
-  // wait for release first so a held key does not cancel the sleep at once.
-  {
-    const auto& keys = BoardConfig::ACTIVE.input;
-    constexpr unsigned long KEY_RELEASE_TIMEOUT_MS = 5000;
-    const unsigned long waitStart = millis();
-    while ((digitalRead(keys.up) == LOW || digitalRead(keys.down) == LOW) &&
-           millis() - waitStart < KEY_RELEASE_TIMEOUT_MS) {
-      delay(10);
-    }
-    freeink::PowerManager::armWakeOnPins((1ULL << keys.up) | (1ULL << keys.down));
-    freeink::PowerManager::deepSleep();
-  }
+  sleepUntilEitherKey();
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4
   // Deep sleep leaves the board, 4G modem and audio module powered, so cut

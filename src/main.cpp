@@ -1000,6 +1000,9 @@ static bool parseSerialNumber(const char* start, const char* end, long& value) {
 }
 #endif
 
+// Boards whose power button reaches the firmware as a one-tick PMIC click, not a held GPIO.
+static bool powerButtonIsPmicClick() { return BoardConfig::isPaperMono() || BoardConfig::isPaperDiy(); }
+
 void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
@@ -1241,7 +1244,7 @@ void loop() {
     if (!mappedInputManager.powerSleepRequested()) return;
   }
 
-  if (loopStartTime < allowSleepAt && (BoardConfig::isPaperMono() || BoardConfig::isPaperDiy())) {
+  if (loopStartTime < allowSleepAt && powerButtonIsPmicClick()) {
     // The PMIC wake click can arrive after setup. Drop it before it can outlast the sleep guard.
     mappedInputManager.resetPowerButtonInput();
   } else if (mappedInputManager.powerSleepClick()) {
