@@ -1,0 +1,97 @@
+"""End-to-end check of the low-battery question before File Transfer starts, on the
+real firmware in the desktop simulator.
+
+    export CROSSPOINT_SIM_DIR=/path/to/crosspoint-simulator
+    pio run -e simulator_paperdiy_idle
+    python3 test/low_battery_sync_e2e.py
+
+The simulator reads CROSSPOINT_SIM_BATTERY and CROSSPOINT_SIM_USB. Skipped when the
+binary has not been built.
+"""
+
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
+HOME = "0:WAIT:Entering activity: Home"
+# Home -> File Transfer is the third item. Select it with a held bottom key (ENTER).
+OPEN_TRANSFER = "300:DOWN;700:DOWN;1100:ENTER"
+WARNING = "Battery is low"
+
+
+def binary_path():
+    # The simulator runs in a temporary folder, so a relative path must be fixed first.
+    return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY))).resolve()
+
+
+def run(script, battery=None, usb=True, timeout=60):
+    with tempfile.TemporaryDirectory(prefix="battery-e2e-") as folder:
+        root = Path(folder)
+        (root / "fs_" / "books").mkdir(parents=True)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CROSSPOINT_SIM_")}
+        env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT=script, CROSSPOINT_SIM_SCREEN_TEXT="1")
+        if battery is not None:
+            env["CROSSPOINT_SIM_BATTERY"] = str(battery)
+        if not usb:
+            env["CROSSPOINT_SIM_USB"] = "0"
+        process = subprocess.Popen(
+            [str(binary_path())], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        try:
+            output, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            output, _ = process.communicate()
+        return output
+
+
+def entered(output, activity):
+    """True when the firmware really entered the activity (a stamped log line)."""
+    return re.search(rf"^\[\d+\] .*Entering activity: {activity}\s*$", output, re.MULTILINE) is not None
+
+
+def screen_shows(output, text):
+    """True when a drawn screen (a [SIM] SCREEN line) contains the text."""
+    return any(text in line for line in output.splitlines() if line.startswith("[SIM] SCREEN:"))
+
+
+@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+class LowBatteryBeforeSync(unittest.TestCase):
+    def test_a_low_battery_on_battery_power_asks_first(self):
+        out = run(f"{HOME};{OPEN_TRANSFER};3500:QUIT", battery=15, usb=False)
+        self.assertTrue(screen_shows(out, WARNING), out[-1500:])
+        self.assertFalse(entered(out, "NetworkModeSelection"))
+
+    def test_cancelling_stays_on_the_home_screen(self):
+        out = run(f"{HOME};{OPEN_TRANSFER};1800:BACK;3500:QUIT", battery=15, usb=False)
+        self.assertTrue(screen_shows(out, WARNING))
+        self.assertFalse(entered(out, "NetworkModeSelection"), out[-1500:])
+
+    def test_going_on_starts_file_transfer(self):
+        # The popup opens on Cancel; the bottom key moves to the confirm choice, then Select.
+        out = run(f"{HOME};{OPEN_TRANSFER};1800:DOWN;2300:ENTER;6000:QUIT", battery=15, usb=False)
+        self.assertTrue(entered(out, "NetworkModeSelection"), out[-1800:])
+
+    def test_usb_power_skips_the_question(self):
+        out = run(f"{HOME};{OPEN_TRANSFER};4000:QUIT", battery=15, usb=True)
+        self.assertFalse(screen_shows(out, WARNING))
+        self.assertTrue(entered(out, "NetworkModeSelection"), out[-1500:])
+
+    def test_a_charged_battery_skips_the_question(self):
+        out = run(f"{HOME};{OPEN_TRANSFER};4000:QUIT", battery=80, usb=False)
+        self.assertFalse(screen_shows(out, WARNING))
+        self.assertTrue(entered(out, "NetworkModeSelection"), out[-1500:])
+
+    def test_exactly_at_the_line_does_not_ask(self):
+        out = run(f"{HOME};{OPEN_TRANSFER};4000:QUIT", battery=20, usb=False)
+        self.assertFalse(screen_shows(out, WARNING))
+        self.assertTrue(entered(out, "NetworkModeSelection"), out[-1500:])
+
+
+if __name__ == "__main__":
+    unittest.main()
