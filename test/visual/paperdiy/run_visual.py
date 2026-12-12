@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from visual_lib import SESSIONS, compare, load_rgb, run_session  # noqa: E402
+from visual_lib import SESSION_ENV, SESSIONS, compare, load_rgb, run_session  # noqa: E402
 
 GOLDEN = HERE / "golden"
 DEFAULT_BINARY = HERE.parents[2] / ".pio" / "build" / "simulator_paperdiy" / "program"
@@ -44,7 +44,7 @@ def main(argv):
     failures = 0
     for session, steps in SESSIONS.items():
         try:
-            shots = run_session(binary, steps, artifacts / session)
+            shots = run_session(binary, steps, artifacts / session, extra_env=SESSION_ENV.get(session))
         except (RuntimeError, OSError) as error:
             print(f"FAIL session {session}: {error}", file=sys.stderr)
             failures += 1

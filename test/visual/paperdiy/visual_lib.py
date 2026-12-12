@@ -115,7 +115,23 @@ TRANSFER_SESSION = [
     ("wait", "SCREEN:.*Wi-Fi turns off"),
     ("shot", "09-transfer-running"),
 ]
-SESSIONS = {"reader": READER_SESSION, "settings": SETTINGS_SESSION, "transfer": TRANSFER_SESSION}
+# Home -> File Transfer on a low battery without USB power: the question before it starts.
+LOW_BATTERY_SESSION = [
+    ("wait", "Entering activity: Home"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Battery is low"),
+    ("shot", "10-low-battery-popup"),
+]
+SESSIONS = {
+    "reader": READER_SESSION,
+    "settings": SETTINGS_SESSION,
+    "transfer": TRANSFER_SESSION,
+    "lowbattery": LOW_BATTERY_SESSION,
+}
+# Extra simulator environment for the sessions that need a particular device state.
+SESSION_ENV = {"lowbattery": {"CROSSPOINT_SIM_BATTERY": "15", "CROSSPOINT_SIM_USB": "0"}}
 HTTP_PORT = 18095  # the simulator's web server; away from 8080, which other tools use
 SETTLE_MS = 350  # let the renderer finish before a screenshot or the next key
 
@@ -144,7 +160,7 @@ def shots_in(steps):
     return [value for kind, value in steps if kind == "shot"]
 
 
-def run_session(binary, steps, out_dir, timeout=180):
+def run_session(binary, steps, out_dir, timeout=180, extra_env=None):
     """Run one simulator process on a fresh SD folder and return the screenshot paths."""
     # The simulator runs in a temporary folder, so relative paths must be fixed first.
     out_dir = Path(out_dir).resolve()
@@ -162,6 +178,7 @@ def run_session(binary, steps, out_dir, timeout=180):
             CROSSPOINT_SIM_SCREEN_TEXT="1",
             CROSSPOINT_SIM_INPUT_SCRIPT=compile_script(steps, out_dir),
         )
+        env.update(extra_env or {})
         result = subprocess.run(
             [str(binary)], cwd=sd, env=env, capture_output=True, text=True, timeout=timeout, check=False
         )
