@@ -55,11 +55,47 @@ the board running, either key wakes it from deep sleep.
 - Small battery (140 mAh) against a typical draw of about 41 mA (peaks near 161 mA),
   per M5Stack's specs: keep Wi-Fi sessions short.
 
+## Wi-Fi and battery
+
+The battery is small, so the radio stays off unless you start a sync.
+
+- **Nothing connects in the background.** The `paperdiy` envs set
+  `CROSSPOINT_NO_BACKGROUND_NETWORK`, which turns off the join CrossPoint can do on the
+  way into sleep (plugin delivery, queued reading-position sync). Wi-Fi comes on only when
+  you open File Transfer, the OPDS browser, Calibre Wireless, the update screen or a
+  similar screen.
+- **File Transfer closes itself.** It shows the address (and a QR code) and turns Wi-Fi off
+  after 5 minutes with no activity. Any request to the device, and any upload in progress,
+  keeps it open. The browser page also pings the device while a batch of uploads is
+  being prepared or sent, so a long EPUB conversion in the browser does not end the session.
+  An open tab with nothing running sends nothing, so it never keeps Wi-Fi on.
+  Change the limit with `-DCROSSPOINT_SYNC_IDLE_MS=<milliseconds>`; 0 turns it off.
+- **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
+  other choice on the same screen.
+- The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or
+  downloading; a settled list goes to sleep after the normal auto-sleep time (10 minutes by
+  default), which turns the radio off.
+
+## Getting books onto the device
+
+1. **SD card:** copy files to `/books`.
+2. **File Transfer web page:** open the address shown on the screen and drop files on the
+   page. It uploads one file at a time with progress, offers a retry for any that fail, and avoids name clashes.
+3. **OPDS:** File Transfer > OPDS Browser, for Calibre-Web, Komga, Kavita and similar servers.
+
 ## Updates
 
-OTA looks for a release asset tagged `paperdiy` and refuses an image built for
-another board. The tag comes from the build flag, so every env is labelled
-automatically (`src/network/FirmwareBoardTag.cpp`).
+- OTA checks our fork's GitHub Releases (`NewFogy/crosspoint-reader`, set per env by
+  `CROSSPOINT_RELEASE_REPO` in `platformio.ini`) and installs the asset named
+  `crosspoint-<version>-paperdiy.bin`. It refuses an image built for another board; the
+  board tag comes from the build flag (`src/network/FirmwareBoardTag.cpp`).
+- An install is refused below 20% battery unless USB power is connected
+  (`src/network/UpdatePolicy.h`).
+- **Browser flasher** for a first install or recovery: on each release the
+  `Flasher site` workflow publishes a page to GitHub Pages that writes the full factory image over
+  USB with Chrome or Edge. Pages must be enabled for the repository with GitHub Actions as its
+  source. `scripts/flasher/build_site.py` refuses anything that is not a full factory image,
+  because an app-only image written at offset 0 would leave the board unbootable.
 
 ## Desktop simulator and screenshot tests
 
@@ -96,10 +132,17 @@ sh freeink-sdk/libs/hardware/BoardPaperDIY/test/host/run_config.sh
 # repository guards and the screenshot harness
 python3 -m unittest discover -s test/quality_guards -p 'test_*.py'
 python3 -m unittest discover -s test/visual/paperdiy -p 'test_*.py'
+python3 -m unittest discover -s test/flasher -p 'test_*.py'
 python3 test/test_remote_button_input.py
+python3 test/test_paperdiy_build_policy.py
+node --test test/files_page_keepalive.test.js
 
-# screenshots (needs the simulator build above)
+# host tests for the update, network and session rules (ctest, from test/)
+ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|SyncSession"
+
+# screenshots and the idle timeout end to end (need the simulator builds)
 python3 test/visual/paperdiy/run_visual.py
+pio run -e simulator_paperdiy_idle && python3 test/sync_session_e2e.py
 ```
 
 Local checks run through pre-commit:
