@@ -12,7 +12,7 @@
 
 #include "util/HomeButtonInput.h"
 #if FREEINK_DEVICE_PAPERDIY
-#include "util/PaperDiyControls.h"
+#include "util/ControlTimings.h"
 #endif
 #include "util/PowerButtonInput.h"
 

@@ -8,7 +8,7 @@
 //
 //   power click          lock on or off
 //   power hold (~3 s)    sleep now (reported by the input layer as `powerHoldReached`)
-//   locked for 3 min     sleep, unless a transfer is running (the clock waits)
+//   locked for 3 min     sleep, unless a transfer is running (the clock waits, up to a cap)
 //   side key accepted    one LED flash        (can be switched off)
 //   side key held        a short tick at the Back and Home marks (same switch)
 //   side key while locked  two flashes, always
@@ -19,16 +19,10 @@
 
 #include <cstdint>
 
+#include "ControlTimings.h"
 #include "LedSequencer.h"
 
 namespace controls {
-
-// A build can shorten the lock sleep for end-to-end tests: -DCROSSPOINT_LOCK_SLEEP_MS=<ms>.
-#ifndef CROSSPOINT_LOCK_SLEEP_MS
-#define CROSSPOINT_LOCK_SLEEP_MS (3UL * 60UL * 1000UL)
-#endif
-constexpr unsigned long LOCK_SLEEP_MS = CROSSPOINT_LOCK_SLEEP_MS;
-constexpr uint8_t IDLE_SLEEP_MINUTES = 15;
 
 struct ControlsInput {
   bool powerClicked = false;      // a short power press ended on this frame
@@ -65,14 +59,17 @@ class PaperDiyControls {
   void toggleLock(unsigned long nowMs) {
     locked_ = !locked_;
     lockedAtMs_ = nowMs;
+    lockStartMs_ = nowMs;
   }
 
   // While a transfer runs the lock clock waits, so the 3 minutes count from its end.
+  // The wait has a cap, so a screen that always asks to stay awake cannot hold a
+  // locked device up for ever.
   bool lockSleepDue(unsigned long nowMs, bool blocked) {
     if (!locked_) return false;
     if (blocked) {
       lockedAtMs_ = nowMs;
-      return false;
+      return nowMs - lockStartMs_ >= LOCK_BLOCK_CAP_MS;
     }
     return nowMs - lockedAtMs_ >= LOCK_SLEEP_MS;
   }
@@ -91,6 +88,7 @@ class PaperDiyControls {
   bool locked_ = false;
   bool keyFlash_ = true;
   unsigned long lockedAtMs_ = 0;
+  unsigned long lockStartMs_ = 0;
 };
 
 }  // namespace controls
