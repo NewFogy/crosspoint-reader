@@ -839,11 +839,11 @@ void setup() {
     case HalGPIO::WakeupReason::AfterUSBPower:
       // Most devices return to sleep after a USB-powered cold boot.
       LOG_DBG("MAIN", "Wakeup reason: After USB Power");
-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_EEGO_A4 || \
-    FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_WS397
+#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY || \
+    FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_WS397
       // X4 Pro must stay awake so USB Serial/JTAG remains available after leaving
-      // USB Drive and reconnecting the cable. Paper Mono has no armable GPIO wake
-      // (its button is behind the PMIC). Metalio also needs native USB available
+      // USB Drive and reconnecting the cable. Paper Mono and PaperDIY have no
+      // armable power-button wake (the button is behind the PMIC). Metalio also needs native USB available
       // after a USB-powered boot, as does the Picco. EEGO A4's post-flash reset reads as
       // POWERON (native-USB), so a flash would otherwise be misclassified as a
       // USB-power cold boot and sleep. The Waveshare 3.97 reads the same way (its
@@ -1238,7 +1238,7 @@ void loop() {
     if (!mappedInputManager.powerSleepRequested()) return;
   }
 
-  if (loopStartTime < allowSleepAt && BoardConfig::isPaperMono()) {
+  if (loopStartTime < allowSleepAt && (BoardConfig::isPaperMono() || BoardConfig::isPaperDiy())) {
     // The PMIC wake click can arrive after setup. Drop it before it can outlast the sleep guard.
     mappedInputManager.resetPowerButtonInput();
   } else if (mappedInputManager.powerSleepClick()) {
@@ -1282,8 +1282,8 @@ void loop() {
   // A completed long hold stays consumed even when sleep is temporarily blocked.
   if (mappedInputManager.wasPowerReleaseConsumed()) return;
 
-#if FREEINK_DEVICE_PAPERMONO
-  // Paper Mono reports the PMIC power button as a one-tick click, so the held
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
+  // Paper Mono and PaperDIY report the PMIC power button as a one-tick click, so the held
   // path above cannot fire. With the default Ignore action, retain the normal
   // power-button meaning and shut down; explicit alternate bindings still win.
   if ((SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP ||

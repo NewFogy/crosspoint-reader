@@ -20,6 +20,7 @@ body:
         - Xteink X4 Pro
         - Seeed Sticky
         - M5Stack Paper Mono
+        - M5Stack PaperDIY
         - Other / not listed
     validations:
       required: true

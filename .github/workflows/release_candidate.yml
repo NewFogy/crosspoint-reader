@@ -25,6 +25,8 @@ jobs:
             device: x4c
           - pio_env: papermono-gh_release_rc
             device: papermono
+          - pio_env: paperdiy-gh_release_rc
+            device: paperdiy
           - pio_env: metalio_eink4-gh_release_rc
             device: metalio_eink4
           - pio_env: eego_a4-gh_release_rc

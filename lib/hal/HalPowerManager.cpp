@@ -19,8 +19,11 @@
 #include <driver/gpio.h>
 #endif
 
-#if FREEINK_DEVICE_PAPERMONO
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
 #include <M5Pm1.h>
+#endif
+#if FREEINK_DEVICE_PAPERDIY
+#include <PaperDiyBoard.h>
 #endif
 
 HalPowerManager powerManager;  // Singleton instance
@@ -140,12 +143,31 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   // guarantees that ordering).
   freeink::PowerManager::powerDownRailsForSleep();
 
-#if FREEINK_DEVICE_PAPERMONO
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
+#if FREEINK_DEVICE_PAPERDIY
+  // The panel supply is a PM1 GPIO that deep sleep would leave on.
+  freeink::paperdiy::setEpdPower(false);
+#endif
   // Its power button is behind the M5PM1 PMIC rather than an ESP GPIO, so
   // normal GPIO deep sleep would have no wake source. Ask the PMIC to shut the
   // device down; a button click then restarts it through a cold boot.
   if (freeink::m5pm1::requestShutdown()) {
     delay(1000);  // allow the PMIC firmware time to drop power
+  }
+#endif
+#if FREEINK_DEVICE_PAPERDIY
+  // Still running means USB keeps the board powered. Either key can wake it;
+  // wait for release first so a held key does not cancel the sleep at once.
+  {
+    const auto& keys = BoardConfig::ACTIVE.input;
+    constexpr unsigned long KEY_RELEASE_TIMEOUT_MS = 5000;
+    const unsigned long waitStart = millis();
+    while ((digitalRead(keys.up) == LOW || digitalRead(keys.down) == LOW) &&
+           millis() - waitStart < KEY_RELEASE_TIMEOUT_MS) {
+      delay(10);
+    }
+    freeink::PowerManager::armWakeOnPins((1ULL << keys.up) | (1ULL << keys.down));
+    freeink::PowerManager::deepSleep();
   }
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4
