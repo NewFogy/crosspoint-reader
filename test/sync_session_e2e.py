@@ -39,7 +39,8 @@ STAMP = re.compile(r"^\[(\d+)\]")
 
 
 def binary_path():
-    return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY)))
+    # The simulator runs in a temporary folder, so a relative path must be fixed first.
+    return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY))).resolve()
 
 
 def port_free(port):

@@ -158,6 +158,16 @@ class RunSessionTest(unittest.TestCase):
             self.assertTrue(all(s.is_file() for s in shots))
             self.assertIn("fake simulator started", (Path(tmp) / "out" / "simulator.log").read_text())
 
+    def test_a_relative_binary_path_still_works(self):
+        # CI passes .pio/build/<env>/program. The simulator is started in another folder.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_binary(tmp)
+            previous = os.getcwd()
+            os.chdir(tmp)
+            self.addCleanup(os.chdir, previous)
+            shots = visual_lib.run_session("fake-sim", self.steps(), Path(tmp) / "out")
+            self.assertEqual([s.name for s in shots], ["one.bmp", "two.bmp"])
+
     def test_nonzero_exit_is_an_error_that_names_the_log(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = self.make_binary(tmp)
