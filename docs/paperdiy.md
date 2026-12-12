@@ -1,8 +1,8 @@
 # M5Stack PaperDIY (K159)
 
 Status: experimental. The firmware builds and its host tests pass, but panel
-orientation, key order, charging and battery readout have not been checked on a
-device yet. See [the SDK notes](../freeink-sdk/docs/m5stack-paperdiy-support.md)
+orientation, key order, charging, battery readout and the power button, lock and status LED
+behavior described below have not been checked on a device yet. See [the SDK notes](../freeink-sdk/docs/m5stack-paperdiy-support.md)
 for the full pin map and the list of open hardware checks.
 
 ## Build and flash
@@ -37,7 +37,9 @@ Record each result so the unverified items in the SDK notes can be closed.
 
 The layout is turned 180 degrees from the factory one: the power button is at the
 top and the side keys are on the right. Build with `-DPAPERDIY_FLIPPED=0` for the
-factory layout. Which physical key is which is confirmed on the device.
+factory layout. Which physical key is which is still to be confirmed on the device
+(checklist item 3). Everything in this section is the intended behavior; checklist items
+5 to 7 confirm the power button, lock and LED parts.
 
 There are two states, on and off. Sleep is the same as off: power is cut, the screen
 keeps its last picture, and a power click brings the last book back.
@@ -62,6 +64,11 @@ Side keys (the top key is the one nearer the power button):
 An action fires when the key is released, and how long it was held picks which one.
 Waking from sleep is always unlocked.
 
+The power button actions in Settings (short and double press) are hidden on this board,
+because the button locks and sleeps. Holding both side keys for about 0.65 s still counts
+as a power hold, kept from the first version as a spare sleep route; it is hidden while
+locked. The screenshot shortcut (power and the bottom key together) is not available.
+
 Status LED (one red LED, on or off only):
 
 - one flash for each accepted key press, and a short tick when a hold mark is crossed;
@@ -71,7 +78,9 @@ Status LED (one red LED, on or off only):
 The power button is wired only to the M5PM1 power chip. The firmware samples its held
 level every 40 ms. The chip's own double-click power-off is turned off so two quick
 clicks are two clicks. Its long-hold download mode is kept, so keep the 3 s sleep hold
-well under it: the first flash checklist measures this.
+well under it: the first flash checklist measures this. Sleep itself takes a few seconds
+after the 3 s mark (the sleep screen is drawn first), so let go when the LED dips at the
+mark instead of waiting for the screen to change.
 
 ## What differs from other boards
 
@@ -97,6 +106,9 @@ The battery is small, so the radio stays off unless you start a sync.
   being prepared or sent, so a long EPUB conversion in the browser does not end the session.
   An open tab with nothing running sends nothing, so it never keeps Wi-Fi on.
   Change the limit with `-DCROSSPOINT_SYNC_IDLE_MS=<milliseconds>`; 0 turns it off.
+- **A low battery asks first.** Below 20% on battery power (not on USB), File Transfer shows
+  "Battery is low" with Cancel first. Confirm to go on. This is the same 20% line that
+  blocks a firmware update, and it applies to every board built from this fork.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or
@@ -146,7 +158,8 @@ After a deliberate UI change, run it with `--update`, look at the new images, an
 commit them. The harness has its own tests in `test_visual_lib.py`.
 
 On a device the two side keys give Up and Down when tapped and Back and Confirm
-when held; the simulator exposes those four logical buttons directly.
+when held; the simulator exposes those four logical buttons directly, plus `P` for the
+power button (see Controls).
 
 ## Tests and checks
 
