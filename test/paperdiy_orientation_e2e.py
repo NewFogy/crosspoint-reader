@@ -95,6 +95,14 @@ class OrientationE2E(unittest.TestCase):
         self.assertTrue(screen_shows(out, "Screen orientation | Power button on top"), out[-1500:])
         self.assertEqual(rotations(out), [])  # nothing to turn: the panel already starts that way
 
+    def test_the_sleep_screen_settings_are_not_offered(self):
+        # Sleep draws nothing on this board, so the settings that choose a sleep picture are hidden.
+        out = run_in(self.root, f"{HOME};300:DOWN;700:DOWN;1100:DOWN;1500:ENTER;2500:DOWN;3000:ENTER;4500:QUIT")
+        display_page = [l for l in out.splitlines() if l.startswith("[SIM] SCREEN: 100% | Display |")]
+        self.assertTrue(display_page, out[-1500:])
+        for hidden in ("Sleep Screen", "Quick Resume"):
+            self.assertNotIn(hidden, display_page[-1])
+
     def test_choosing_power_button_on_the_bottom_turns_the_panel(self):
         out = run_in(self.root, f"{SETTINGS_TO_ROW}{ROW_ACTION_AT}:ENTER;{ROW_ACTION_AT + 2500}:QUIT")
         self.assertTrue(screen_shows(out, "Screen orientation | Power button on bottom"), out[-1800:])

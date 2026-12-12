@@ -29,3 +29,7 @@ add_policy_test(SyncStartPolicyTest SyncStartPolicyTest.cpp)
 add_policy_test(RestartPolicyDefaultTest RestartPolicyTest.cpp DEFINES EXPECT_AVOIDED=0)
 add_policy_test(RestartPolicyAvoidedTest RestartPolicyTest.cpp
   DEFINES CROSSPOINT_AVOID_HEAP_RESTART=1 EXPECT_AVOIDED=1)
+
+add_policy_test(SleepPolicyDefaultTest SleepPolicyTest.cpp DEFINES EXPECT_LEAVES=0)
+add_policy_test(SleepPolicyLeavesTest SleepPolicyTest.cpp
+  DEFINES CROSSPOINT_SLEEP_LEAVES_SCREEN=1 EXPECT_LEAVES=1)

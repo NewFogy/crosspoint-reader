@@ -62,6 +62,19 @@ def entered(output, activity):
     return re.search(rf"^\[\d+\] .*Entering activity: {activity}\s*$", output, re.MULTILINE) is not None
 
 
+def slept(output):
+    """True when the firmware really went to sleep (a stamped firmware log line)."""
+    return re.search(r"^\[\d+\] .*\[MAIN\] Going to sleep", output, re.MULTILINE) is not None
+
+
+def renders_after_sleep_starts(output):
+    """Screen draws logged after the sleep marker. Sleep must not draw anything."""
+    start = re.search(r"^\[\d+\] .*\[MAIN\] Going to sleep", output, re.MULTILINE)
+    if not start:
+        return None
+    return len(re.findall(r"from clearScreen to displayBuffer", output[start.end() :]))
+
+
 def led_levels(output):
     """The status LED levels in the order the firmware set them: 1 = on, 0 = off."""
     return [1 if match == "on" else 0 for match in re.findall(r"\[SIM\] LED (on|off)", output)]
@@ -123,7 +136,8 @@ class PaperDiyControlsE2E(unittest.TestCase):
         locked = run(to_hotspot + "500:P:80;0:WAIT:ending the sync session;" + keys_after, 40, env)
         self.assertNotIn("Silent restart", locked, locked[-1500:])
         # Still locked after the session: the same keys open nothing, and the 4 s lock timer sleeps it.
-        self.assertEqual(activities_after_the_session(locked), ["Home", "Sleep"], locked[-1500:])
+        self.assertEqual(activities_after_the_session(locked), ["Home"], locked[-1500:])
+        self.assertTrue(slept(locked), locked[-1500:])
 
     def test_a_second_click_unlocks(self):
         out = run(f"{HOME};300:P:80;1000:P:80;1700:DOWN;3000:QUIT", 6)
@@ -132,21 +146,22 @@ class PaperDiyControlsE2E(unittest.TestCase):
         self.assertEqual(pulses(levels), 3, out[-1500:])
 
     def test_holding_the_power_button_sleeps_and_lights_the_led_meanwhile(self):
-        out = run(f"{HOME};300:P:3300;0:WAIT:Entering activity: {SLEEP};100:QUIT", 12)
-        self.assertTrue(entered(out, SLEEP), out[-1500:])
+        out = run(f"{HOME};300:P:3300;0:WAIT:Going to sleep;100:QUIT", 12)
+        self.assertTrue(slept(out), out[-1500:])
+        self.assertEqual(renders_after_sleep_starts(out), 0, out[-1500:])  # the previous screen stays as it is
         self.assertEqual(led_levels(out)[0], 1)  # the LED came on while it was held
 
     def test_a_click_does_not_sleep(self):
         out = run(f"{HOME};300:P:200;3000:QUIT", 6)
-        self.assertFalse(entered(out, SLEEP))
+        self.assertFalse(slept(out))
 
     def test_a_locked_device_sleeps_after_the_lock_time(self):
-        out = run(f"{HOME};300:P:80;0:WAIT:Entering activity: {SLEEP};100:QUIT", 15)
-        self.assertTrue(entered(out, SLEEP), out[-1500:])
+        out = run(f"{HOME};300:P:80;0:WAIT:Going to sleep;100:QUIT", 15)
+        self.assertTrue(slept(out), out[-1500:])
 
     def test_unlocking_cancels_the_lock_sleep(self):
         out = run(f"{HOME};300:P:80;1500:P:80;{300 + 1500 + LOCK_SLEEP_MS + 1500}:QUIT", 15)
-        self.assertFalse(entered(out, SLEEP))
+        self.assertFalse(slept(out))
 
 
 if __name__ == "__main__":
