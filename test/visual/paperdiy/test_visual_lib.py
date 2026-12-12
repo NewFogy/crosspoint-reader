@@ -72,6 +72,16 @@ class CompileScriptTest(unittest.TestCase):
                     if kind == "wait":
                         self.assertNotIn(";", value)
 
+    def test_the_low_battery_popup_has_a_session_on_battery_power(self):
+        self.assertIn("lowbattery", visual_lib.SESSIONS)
+        env = visual_lib.SESSION_ENV["lowbattery"]
+        self.assertEqual(env["CROSSPOINT_SIM_BATTERY"], "15")
+        self.assertEqual(env["CROSSPOINT_SIM_USB"], "0")
+        self.assertIn("10-low-battery-popup", visual_lib.shots_in(visual_lib.SESSIONS["lowbattery"]))
+
+    def test_every_session_env_belongs_to_a_session(self):
+        self.assertTrue(set(visual_lib.SESSION_ENV) <= set(visual_lib.SESSIONS))
+
     def test_every_shot_name_is_unique(self):
         names = [n for steps in visual_lib.SESSIONS.values() for n in visual_lib.shots_in(steps)]
         self.assertEqual(len(names), len(set(names)))
@@ -131,6 +141,7 @@ FAKE_SIMULATOR = textwrap.dedent(
     assert os.path.isfile(os.path.join(sd, "books", "morning-train.epub"))
     assert os.path.realpath(os.getcwd()) == os.path.realpath(sd)
     print("fake simulator started")
+    print("battery=" + os.environ.get("CROSSPOINT_SIM_BATTERY", "-"))
     if mode == "fail":
         sys.exit(3)
     for match in re.finditer(r"SHOT:([^;]+)", script):
@@ -157,6 +168,18 @@ class RunSessionTest(unittest.TestCase):
             self.assertEqual([s.name for s in shots], ["one.bmp", "two.bmp"])
             self.assertTrue(all(s.is_file() for s in shots))
             self.assertIn("fake simulator started", (Path(tmp) / "out" / "simulator.log").read_text())
+
+    def test_extra_environment_reaches_the_simulator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            visual_lib.run_session(
+                self.make_binary(tmp), self.steps(), Path(tmp) / "out", extra_env={"CROSSPOINT_SIM_BATTERY": "15"}
+            )
+            self.assertIn("battery=15", (Path(tmp) / "out" / "simulator.log").read_text())
+
+    def test_without_extra_environment_the_battery_is_not_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            visual_lib.run_session(self.make_binary(tmp), self.steps(), Path(tmp) / "out")
+            self.assertIn("battery=-", (Path(tmp) / "out" / "simulator.log").read_text())
 
     def test_a_relative_binary_path_still_works(self):
         # CI passes .pio/build/<env>/program. The simulator is started in another folder.
