@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAPERDIY_ENVS = ("env:paperdiy", "env:paperdiy-gh_release", "env:paperdiy-gh_release_rc")
 RELEASE_FLAG = '-DCROSSPOINT_RELEASE_REPO=\\"NewFogy/crosspoint-reader\\"'
 NO_BACKGROUND_FLAG = "-DCROSSPOINT_NO_BACKGROUND_NETWORK=1"
+REQUIRE_TAG_FLAG = "-DCROSSPOINT_REQUIRE_BOARD_TAG=1"
 REFERENCE = re.compile(r"\$\{([^.}]+(?:\.[^.}]+)?)\.([^}]+)\}")
 
 
@@ -69,6 +70,12 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertIn(NO_BACKGROUND_FLAG, flags(self.parser, env))
 
+    def test_every_paperdiy_env_refuses_an_image_with_no_board_tag(self):
+        # Spec R4: only an image tagged for the paperdiy is accepted.
+        for env in PAPERDIY_ENVS:
+            with self.subTest(env=env):
+                self.assertIn(REQUIRE_TAG_FLAG, flags(self.parser, env))
+
     def test_every_paperdiy_env_selects_the_paperdiy_device(self):
         for env in PAPERDIY_ENVS:
             with self.subTest(env=env):
@@ -87,6 +94,7 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
                 joined = " ".join(flags(self.parser, section))
                 self.assertNotIn("CROSSPOINT_RELEASE_REPO", joined)
                 self.assertNotIn("CROSSPOINT_NO_BACKGROUND_NETWORK", joined)
+                self.assertNotIn("CROSSPOINT_REQUIRE_BOARD_TAG", joined)
 
 
 class ResolverTest(unittest.TestCase):

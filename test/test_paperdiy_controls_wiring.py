@@ -167,6 +167,22 @@ class ReaderQuickFlip(unittest.TestCase):
         self.assertTrue(confirm.lstrip().split("{", 1)[1].lstrip().startswith("if (isHandledInPlace(action)) return;"))
 
 
+class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
+    """Guards for glue the host cannot run: both install paths must act on the scanner's verdict."""
+
+    def test_the_network_update_checks_the_verdict_before_it_commits(self):
+        ota = read("src/network/OtaUpdater.cpp")
+        verdict = ota.index("tagScanner.verdict()")
+        self.assertLess(verdict, ota.index("esp_ota_end("))
+        self.assertLess(verdict, ota.index("esp_ota_set_boot_partition("))
+        self.assertIn("Verdict::Untagged", ota)
+
+    def test_the_sd_update_checks_the_verdict_too(self):
+        flasher = read("src/network/FirmwareFlasher.cpp")
+        self.assertIn("tagScanner.verdict()", flasher)
+        self.assertIn("Verdict::Untagged", flasher)
+
+
 class StatusLed(unittest.TestCase):
     def test_the_level_is_given_to_the_hal_every_frame(self):
         # HalGPIO remembers the level and retries a failed write, so the caller must not
