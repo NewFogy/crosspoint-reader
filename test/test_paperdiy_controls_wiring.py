@@ -99,6 +99,29 @@ class OrientationSettings(unittest.TestCase):
         self.assertIn("SETTINGS.paperDiyPowerTop", runtime)
         self.assertIn("SETTINGS.paperDiyReverseKeys", runtime)
 
+    def test_the_panel_turn_is_made_under_the_render_lock(self):
+        # The render task pushes frames under RenderLock; turning the panel in the middle of a
+        # push would tear the frame.
+        runtime = read("src/PaperDiyControlsRuntime.cpp")
+        turn = runtime.index("display.setPanelRotation(")
+        before = runtime[:turn]
+        self.assertIn("RenderLock", before[before.rindex("{") - 80 : turn])
+        # And the lock is released before the redraw below, which takes its own.
+        after = runtime[turn : turn + 400]
+        self.assertLess(after.index("}"), after.index("handleForcedRefresh()"))
+
+    def test_every_screen_is_redrawn_after_the_turn_not_only_the_reader(self):
+        runtime = read("src/PaperDiyControlsRuntime.cpp")
+        self.assertRegex(runtime, r"if \(!activityManager\.handleForcedRefresh\(\)\)")
+        fallback = runtime.split("handleForcedRefresh()", 1)[1][:300]
+        self.assertIn("RenderLock", fallback)
+        self.assertIn("displayBuffer(HalDisplay::HALF_REFRESH)", fallback)
+
+    def test_a_gray_pass_in_flight_is_cancelled_before_the_turn(self):
+        sdk = read("freeink-sdk/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp")
+        body = sdk.split("void FreeInkDisplay::setPanelRotation", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("cancelGrayscalePass();", body)
+
     def test_the_strings_exist(self):
         yaml = read("lib/I18n/translations/english.yaml")
         for key in ("STR_SCREEN_ORIENTATION", "STR_POWER_BUTTON_TOP", "STR_POWER_BUTTON_BOTTOM",
