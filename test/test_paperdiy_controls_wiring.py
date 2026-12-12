@@ -66,7 +66,7 @@ class PowerSettings(unittest.TestCase):
         # The power button locks and sleeps there; an action bound to it would silently do nothing.
         settings = read("src/SettingsList.cpp")
         helper = re.search(r"static void emitPowerButtonSettings\(.*?\n\}", settings, re.DOTALL)
-        self.assertIsNotNone(helper, "the helper that emits the power button settings is missing")
+        self.assertIsNotNone(helper, "the helper that emits the board settings is missing")
         body = helper.group(0)
         self.assertLess(body.index("isPaperDiy()"), body.index("buildShortPowerButtonSetting()"))
         self.assertLess(body.index("isPaperDiy()"), body.index("buildDoublePowerButtonSetting()"))
@@ -74,7 +74,36 @@ class PowerSettings(unittest.TestCase):
         outside = settings.replace(body, "")
         self.assertNotIn("buildShortPowerButtonSetting()", outside)
         self.assertNotIn("buildDoublePowerButtonSetting()", outside)
-        self.assertIn("emitPowerButtonSettings(emit);", outside)
+        self.assertIn("emitBoardSettings(emit);", outside)
+
+
+class OrientationSettings(unittest.TestCase):
+    def test_the_settings_exist_with_the_build_default(self):
+        settings = read("src/CrossPointSettings.h")
+        self.assertRegex(settings, r"uint8_t paperDiyPowerTop = PAPERDIY_FLIPPED;")
+        self.assertRegex(settings, r"uint8_t paperDiyReverseKeys = 0;")
+
+    def test_the_settings_are_offered_only_on_the_paperdiy(self):
+        settings = read("src/SettingsList.cpp")
+        helper = re.search(r"static void emitBoardSettings\(.*?\n\}", settings, re.DOTALL).group(0)
+        paperdiy_branch = helper.split("isPaperDiy()", 1)[1].split("return;", 1)[0]
+        self.assertIn("paperDiyPowerTop", paperdiy_branch)
+        self.assertIn("paperDiyReverseKeys", paperdiy_branch)
+        self.assertNotIn("paperDiyPowerTop", settings.replace(helper, ""))
+
+    def test_the_runtime_applies_both_through_the_orientation_rule(self):
+        runtime = read("src/PaperDiyControlsRuntime.cpp")
+        self.assertIn("controls::orientationFor(", runtime)
+        self.assertIn("display.setPanelRotation(", runtime)
+        self.assertIn("gpio.setKeysSwapped(", runtime)
+        self.assertIn("SETTINGS.paperDiyPowerTop", runtime)
+        self.assertIn("SETTINGS.paperDiyReverseKeys", runtime)
+
+    def test_the_strings_exist(self):
+        yaml = read("lib/I18n/translations/english.yaml")
+        for key in ("STR_SCREEN_ORIENTATION", "STR_POWER_BUTTON_TOP", "STR_POWER_BUTTON_BOTTOM",
+                    "STR_REVERSE_SIDE_KEYS", "STR_FLIP_SCREEN"):
+            self.assertRegex(yaml, rf"^{key}: ", f"{key} is missing")
 
 
 class StatusLed(unittest.TestCase):
