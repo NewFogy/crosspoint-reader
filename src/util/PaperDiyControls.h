@@ -17,9 +17,9 @@
 // The 15 minute idle sleep belongs to the firmware's own idle timer; this header only
 // holds the number so it is written down once and tested.
 
-#include <LedSequencer.h>
-
 #include <cstdint>
+
+#include "LedSequencer.h"
 
 namespace controls {
 
@@ -54,7 +54,7 @@ class PaperDiyControls {
     ControlsOutput out;
     out.sleep = in.powerHoldReached || lockSleepDue(nowMs, sleepBlocked);
     playKeyPatterns(in, nowMs);
-    if (in.powerHoldReached) led_.play(freeink::LedPattern::Notch, nowMs);
+    if (in.powerHoldReached) led_.play(LedPattern::Notch, nowMs);
     led_.setHeld(in.powerDown);
     out.maskInput = locked_;
     out.ledOn = led_.level(nowMs);
@@ -79,15 +79,15 @@ class PaperDiyControls {
 
   void playKeyPatterns(const ControlsInput& in, unsigned long nowMs) {
     if (in.keyPressStarted && locked_) {
-      led_.play(freeink::LedPattern::DoubleFlash, nowMs);  // a warning: always shown
+      led_.play(LedPattern::DoubleFlash, nowMs);  // a warning: always shown
       return;
     }
     if (locked_ || !keyFlash_) return;
-    if (in.keyPressStarted) led_.play(freeink::LedPattern::Flash, nowMs);
-    if (in.keyHoldReached || in.keyLongReached) led_.play(freeink::LedPattern::Tick, nowMs);
+    if (in.keyPressStarted) led_.play(LedPattern::Flash, nowMs);
+    if (in.keyHoldReached || in.keyLongReached) led_.play(LedPattern::Tick, nowMs);
   }
 
-  freeink::LedSequencer led_;
+  LedSequencer led_;
   bool locked_ = false;
   bool keyFlash_ = true;
   unsigned long lockedAtMs_ = 0;

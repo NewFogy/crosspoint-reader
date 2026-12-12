@@ -126,3 +126,12 @@ TEST(LedSequencer, AClockThatStepsBackDoesNotLeaveTheLedStuck) {
   EXPECT_FALSE(led.level(999));
   EXPECT_FALSE(led.level(5000));
 }
+
+// After 2^32 ms the clock comes back to the same value. A pattern that already finished
+// must not play again then.
+TEST(LedSequencer, AFinishedPatternDoesNotReplayWhenTheClockComesAround) {
+  LedSequencer led;
+  led.play(LedPattern::Flash, 1000);
+  EXPECT_FALSE(led.level(2000));  // finished
+  EXPECT_FALSE(led.level(1010));  // the same clock value as 10 ms into the pattern, 49.7 days later
+}
