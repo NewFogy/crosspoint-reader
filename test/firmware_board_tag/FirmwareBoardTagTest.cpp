@@ -116,6 +116,32 @@ TEST(BoardTag, AMatchFollowedLaterByAMismatchIsStillRefused) {
   EXPECT_EQ(s.verdict(), Verdict::WrongBoard);
 }
 
+// An update asks for its verdict while the download may still be incomplete or have failed; a
+// missing tag only means "untagged" once the whole image arrived and was written.
+TEST(BoardTag, AnIncompleteStreamIsNeverCalledUntagged) {
+  const Scanner s = scanned(image("nothing"));
+  EXPECT_EQ(s.verdictAfter(/*fetchOk=*/false, /*flashOk=*/true, /*requireTag=*/true), Verdict::Accept);
+  EXPECT_EQ(s.verdictAfter(true, /*flashOk=*/false, true), Verdict::Accept);
+  EXPECT_EQ(s.verdictAfter(true, true, true), Verdict::Untagged);
+  EXPECT_EQ(s.verdictAfter(true, true, false), Verdict::Accept);
+}
+
+TEST(BoardTag, AMismatchIsRefusedEvenWhenTheStreamFailed) {
+  const Scanner s = scanned(image("CROSSPOINT-BOARD-V1:x4;"));
+  EXPECT_EQ(s.verdictAfter(false, false, true), Verdict::WrongBoard);
+}
+
+TEST(BoardTag, TheDefaultRuleIsTheBuildsRule) {
+  const Scanner s = scanned(image("nothing"));
+  EXPECT_EQ(s.verdictAfter(true, true), REQUIRED ? Verdict::Untagged : Verdict::Accept);
+}
+
+TEST(BoardTag, TheTagTextSaysWhatWasFound) {
+  EXPECT_STREQ(scanned(image("nothing")).tagText(), "no board tag");
+  EXPECT_STREQ(scanned(image("CROSSPOINT-BOARD-V1:paperdiy;")).tagText(), "this board");
+  EXPECT_STREQ(scanned(image("CROSSPOINT-BOARD-V1:sticky;")).tagText(), "sticky");
+}
+
 TEST(BoardTag, TheNeedleIsOurOwnTag) {
   EXPECT_STREQ(board_tag::TAG, "CROSSPOINT-BOARD-V1:paperdiy;");
   EXPECT_EQ(std::string(board_tag::boardName(), board_tag::boardNameLen()), "paperdiy");

@@ -172,15 +172,15 @@ class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
 
     def test_the_network_update_checks_the_verdict_before_it_commits(self):
         ota = read("src/network/OtaUpdater.cpp")
-        verdict = ota.index("tagScanner.verdict()")
+        verdict = ota.index("tagScanner.verdictAfter(")
         self.assertLess(verdict, ota.index("esp_ota_end("))
         self.assertLess(verdict, ota.index("esp_ota_set_boot_partition("))
-        self.assertIn("Verdict::Untagged", ota)
+        self.assertIn("Verdict::Accept", ota)
 
     def test_the_sd_update_checks_the_verdict_too(self):
         flasher = read("src/network/FirmwareFlasher.cpp")
         self.assertIn("tagScanner.verdict()", flasher)
-        self.assertIn("Verdict::Untagged", flasher)
+        self.assertIn("Verdict::Accept", flasher)
 
 
 class StatusLed(unittest.TestCase):
