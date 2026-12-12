@@ -23,3 +23,5 @@ add_policy_test(NetworkPolicyExplicitOnTest NetworkPolicyTest.cpp
 add_policy_test(UpdatePolicyTest UpdatePolicyTest.cpp)
 
 add_policy_test(SyncSessionTest SyncSessionTest.cpp)
+
+add_policy_test(SyncStartPolicyTest SyncStartPolicyTest.cpp)
