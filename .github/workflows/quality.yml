@@ -52,6 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true  # the controls wiring test reads a file in the SDK
 
       - uses: actions/setup-python@v6
         with:

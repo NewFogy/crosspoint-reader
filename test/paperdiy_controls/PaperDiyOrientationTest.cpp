@@ -5,7 +5,6 @@
 #include "util/PaperDiyOrientation.h"
 
 using controls::orientationFor;
-using controls::PanelOrientation;
 
 namespace {
 // The build default decides what the board profile's keys mean.
