@@ -320,6 +320,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sideButtonLayout = PREV_NEXT;
   uint8_t frontButtonFollowOrientation = 0;
   uint8_t sideButtonFollowOrientation = 0;
+  // PaperDIY only. 1 = the power button is at the top (the screen is turned 180 degrees from
+  // the factory layout and the side keys with it). The build flag PAPERDIY_FLIPPED sets the default.
+  uint8_t paperDiyPowerTop = PAPERDIY_FLIPPED;
+  // PaperDIY only. Trades the two side keys once more, if they turn out to be wired the other way.
+  uint8_t paperDiyReverseKeys = 0;
   // Front button remap (logical -> hardware)
   // Used by MappedInputManager to translate logical buttons into physical front buttons.
   uint8_t frontButtonBack = FRONT_HW_BACK;

@@ -123,6 +123,8 @@ class HalGPIO {
   bool isPowerButtonDown() const;
   // True once when the power button has been held to the sleep mark.
   bool takePowerHoldReached();
+  // Trades which side key is "up" and which is "down" (PaperDIY only).
+  void setKeysSwapped(bool swapped);
   // Hides every button from the rest of the firmware (the raw feedback above
   // still reports). Used while the controls are locked.
   void setInputMasked(bool masked);

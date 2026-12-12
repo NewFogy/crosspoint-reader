@@ -251,6 +251,8 @@ bool HalGPIO::takePowerHoldReached() { return BoardConfig::isPaperDiy() && input
 
 void HalGPIO::setInputMasked(bool masked) { inputMasked = masked; }
 
+void HalGPIO::setKeysSwapped(bool swapped) { inputMgr.setKeysSwapped(swapped); }
+
 bool HalGPIO::setStatusLed(bool on) {
 #if FREEINK_DEVICE_PAPERDIY
   if (!BoardConfig::isPaperDiy()) return false;

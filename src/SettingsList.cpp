@@ -3,11 +3,19 @@
 #include <array>
 #include <utility>
 
-// The PaperDIY power button locks the keys and sleeps; no action can be bound to it, so
-// its power button settings are not offered there.
+// Settings that depend on the board. The PaperDIY power button locks the keys and sleeps, so
+// no action can be bound to it and its power button settings are not offered there; it has
+// its own screen orientation and key settings instead.
 template <typename Emit>
-static void emitPowerButtonSettings(const Emit& emit) {
-  if (BoardConfig::isPaperDiy()) return;
+static void emitBoardSettings(const Emit& emit) {
+  if (BoardConfig::isPaperDiy()) {
+    emit(SettingInfo::Enum(StrId::STR_SCREEN_ORIENTATION, &CrossPointSettings::paperDiyPowerTop,
+                           {StrId::STR_POWER_BUTTON_BOTTOM, StrId::STR_POWER_BUTTON_TOP}, "paperDiyPowerTop",
+                           StrId::STR_CAT_DISPLAY));
+    emit(SettingInfo::Toggle(StrId::STR_REVERSE_SIDE_KEYS, &CrossPointSettings::paperDiyReverseKeys,
+                             "paperDiyReverseKeys", StrId::STR_CAT_CONTROLS));
+    return;
+  }
   if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
   emit(buildShortPowerButtonSetting());
 }
@@ -199,7 +207,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION},
                          "longPressButtonBehavior", StrId::STR_CAT_CONTROLS));
   emit(buildLongPressMenuSetting());
-  emitPowerButtonSettings(emit);
+  emitBoardSettings(emit);
   // Always persisted; isHiddenOnDevice() hides it when the IMU probe fails.
   emit(SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn,
                          {StrId::STR_STATE_OFF, StrId::STR_NORMAL, StrId::STR_INVERTED}, "tiltPageTurn",
