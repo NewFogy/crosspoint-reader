@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install CrossPoint on the M5Stack PaperDIY</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    ol li { margin-bottom: 0.5rem; }
+    .note { background: #f4f4f4; padding: 0.75rem 1rem; border-radius: 6px; }
+  </style>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+</head>
+<body>
+  <h1>Install CrossPoint on the M5Stack PaperDIY</h1>
+  <p>This writes the complete firmware to the board over USB. Use it for a first install or to recover a board that
+     no longer starts. Normal updates run on the device itself, from the Settings menu.</p>
+  <ol>
+    <li>Use Chrome or Edge on a computer. Other browsers cannot talk to a USB serial device.</li>
+    <li>Connect the PaperDIY with a USB-C <strong>data</strong> cable.</li>
+    <li>Put the board in download mode: hold the power button until the red LED blinks, then let go.</li>
+    <li>Press the button below and pick the board's serial port.</li>
+  </ol>
+  <p><esp-web-install-button manifest="manifest.json">
+    <span slot="unsupported">This browser cannot flash a board. Open this page in Chrome or Edge.</span>
+    <span slot="not-allowed">This page must be opened over HTTPS to flash a board.</span>
+  </esp-web-install-button></p>
+  <p class="note">The board's own factory firmware is not kept by this page. To go back to it, use M5Stack's
+     installer for the PaperDIY.</p>
+</body>
+</html>

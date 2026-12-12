@@ -1,0 +1,80 @@
+name: Flasher site
+
+# On each release: build the PaperDIY image, attach the full factory image to the
+# release, and publish the browser flasher (scripts/flasher/build_site.py) to GitHub
+# Pages. Pages must be enabled for the repository with "GitHub Actions" as its source.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: flasher-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the factory image and the site
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      PIO_ENV: ${{ github.event.release.prerelease && 'paperdiy-gh_release_rc' || 'paperdiy-gh_release' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Build the PaperDIY firmware
+        run: CROSSPOINT_RC_HASH="$(git rev-parse --short=7 HEAD)" pio run -e "$PIO_ENV" -j1
+
+      - name: Assemble the flasher site
+        run: |
+          python3 scripts/flasher/build_site.py \
+            --version "${RELEASE_TAG#v}" \
+            --factory-bin ".pio/build/${PIO_ENV}/firmware.factory.bin" \
+            --out site
+
+      - name: Attach the factory image to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" site/crosspoint-*-paperdiy.factory.bin site/sha256sums.txt --clobber
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publish the flasher page
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
