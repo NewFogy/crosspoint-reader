@@ -1,6 +1,8 @@
 #include "OtaUpdateActivity.h"
 
 #include <GfxRenderer.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
 #include <I18n.h>
 #include <WiFi.h>
 
@@ -10,6 +12,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/OtaUpdater.h"
+#include "network/UpdatePolicy.h"
 
 void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   if (!success) {
@@ -173,6 +176,22 @@ void OtaUpdateActivity::render(RenderLock&&) {
 }
 
 void OtaUpdateActivity::runUpdateInstall() {
+  // A flat battery must not start a download and flash write. USB power overrides.
+  uint16_t battery = 0;
+  const bool batteryKnown = powerManager.readBatteryPercentage(battery);
+  if (update_policy::canInstall(batteryKnown, battery, gpio.isUsbConnected()) ==
+      update_policy::Verdict::BatteryTooLow) {
+    LOG_INF("OTA", "Install refused: battery %u%% is below %d%% and no USB power", battery,
+            update_policy::MIN_BATTERY_PERCENT);
+    {
+      RenderLock lock(*this);
+      failedDetail = tr(STR_UPDATE_BATTERY_LOW);
+      state = FAILED;
+    }
+    requestUpdate();
+    return;
+  }
+
   LOG_DBG("OTA", "New update available, starting download...");
   {
     RenderLock lock(*this);
