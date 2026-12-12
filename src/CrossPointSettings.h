@@ -11,6 +11,9 @@
 #include <cstdint>
 
 #include "util/HomeButtonInput.h"
+#if FREEINK_DEVICE_PAPERDIY
+#include "util/PaperDiyControls.h"
+#endif
 #include "util/PowerButtonInput.h"
 
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
@@ -331,8 +334,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t fontPointSize = DEFAULT_FONT_POINT_SIZE;
   uint8_t lineSpacing = LINE_SPACING_120;
   uint8_t paragraphAlignment = JUSTIFIED;
-  // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
+  // Auto-sleep timeout setting (default 10 minutes, 15 on the PaperDIY). Legacy sleepTimeout enum values
+  // are migration-only.
+#if FREEINK_DEVICE_PAPERDIY
+  uint8_t sleepTimeoutMinutes = controls::IDLE_SLEEP_MINUTES;
+#else
   uint8_t sleepTimeoutMinutes = 10;
+#endif
   // E-ink refresh frequency (default 15 pages)
   uint8_t refreshFrequency = REFRESH_15;
   uint8_t hyphenationEnabled = 0;

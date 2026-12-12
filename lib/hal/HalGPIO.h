@@ -61,6 +61,10 @@ class HalGPIO {
   enum class DeviceType : uint8_t { X4, X3 };
 
  private:
+  bool inputMasked = false;
+  // The PaperDIY power click is a one-tick BTN_POWER pulse with no hold time.
+  bool isHiddenPowerPulse(uint8_t buttonIndex) const;
+  bool isHidden(uint8_t buttonIndex) const { return inputMasked || isHiddenPowerPulse(buttonIndex); }
   DeviceType _deviceType = DeviceType::X4;
 
  public:
@@ -103,6 +107,27 @@ class HalGPIO {
   // without going through the debounced state.
   // Cheap enough to call every few ms.
   bool rawInputActive();
+
+  // PaperDIY power button, key feedback and status LED. Other boards report
+  // nothing and have no LED.
+  struct KeyFeedback {
+    bool pressStarted = false;  // a side key went down
+    bool holdReached = false;   // a side key crossed the Back/Confirm mark
+    bool longReached = false;   // a side key crossed the Home mark
+  };
+  // Marks crossed since the last call.
+  KeyFeedback takeSideKeyFeedback();
+  // A short power press ended on this update. On PaperDIY this replaces the
+  // logical BTN_POWER press, which stays hidden.
+  bool wasPowerClicked() const;
+  bool isPowerButtonDown() const;
+  // True once when the power button has been held to the sleep mark.
+  bool takePowerHoldReached();
+  // Hides every button from the rest of the firmware (the raw feedback above
+  // still reports). Used while the controls are locked.
+  void setInputMasked(bool masked);
+  // Switches the red status LED. False when the board has none.
+  bool setStatusLed(bool on);
   // True once since the last call if the touch controller signalled a report
   // (GT911 INT edge). Lets an idle wait end on a touch as it does on a button.
   bool consumeTouchEdge();

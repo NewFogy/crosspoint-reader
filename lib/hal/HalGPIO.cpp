@@ -6,6 +6,9 @@
 #include <SPI.h>
 #include <XteinkDetect.h>
 #include <esp_sleep.h>
+#if FREEINK_DEVICE_PAPERDIY
+#include <PaperDiyBoard.h>
+#endif
 
 #include <atomic>
 
@@ -183,19 +186,27 @@ void HalGPIO::update() {
 
 bool HalGPIO::wasUsbStateChanged() const { return usbStateChanged; }
 
-bool HalGPIO::isPressed(uint8_t buttonIndex) const { return inputMgr.isPressed(buttonIndex); }
+bool HalGPIO::isHiddenPowerPulse(uint8_t buttonIndex) const {
+  return buttonIndex == BTN_POWER && BoardConfig::isPaperDiy() && inputMgr.getPowerButtonHeldTime() == 0;
+}
+
+bool HalGPIO::isPressed(uint8_t buttonIndex) const { return !isHidden(buttonIndex) && inputMgr.isPressed(buttonIndex); }
 
 void HalGPIO::prepareForDeepSleep() {
   if (!inputMgr.prepareForDeepSleep()) LOG_ERR("GPIO", "Failed to put touch controller to sleep");
 }
 
-bool HalGPIO::wasPressed(uint8_t buttonIndex) const { return inputMgr.wasPressed(buttonIndex); }
+bool HalGPIO::wasPressed(uint8_t buttonIndex) const {
+  return !isHidden(buttonIndex) && inputMgr.wasPressed(buttonIndex);
+}
 
-bool HalGPIO::wasAnyPressed() const { return inputMgr.wasAnyPressed(); }
+bool HalGPIO::wasAnyPressed() const { return !inputMasked && inputMgr.wasAnyPressed(); }
 
-bool HalGPIO::wasReleased(uint8_t buttonIndex) const { return inputMgr.wasReleased(buttonIndex); }
+bool HalGPIO::wasReleased(uint8_t buttonIndex) const {
+  return !isHidden(buttonIndex) && inputMgr.wasReleased(buttonIndex);
+}
 
-bool HalGPIO::wasAnyReleased() const { return inputMgr.wasAnyReleased(); }
+bool HalGPIO::wasAnyReleased() const { return !inputMasked && inputMgr.wasAnyReleased(); }
 
 bool HalGPIO::rawInputActive() {
   if (inputMgr.isPowerButtonPhysicallyPressed()) return true;
@@ -214,9 +225,46 @@ bool HalGPIO::rawInputActive() {
   return inputMgr.isAdcLadderPhysicallyPressed();
 }
 
-unsigned long HalGPIO::getHeldTime() const { return inputMgr.getHeldTime(); }
+unsigned long HalGPIO::getHeldTime() const { return inputMasked ? 0 : inputMgr.getHeldTime(); }
 
-unsigned long HalGPIO::getPowerButtonHeldTime() const { return inputMgr.getPowerButtonHeldTime(); }
+unsigned long HalGPIO::getPowerButtonHeldTime() const { return inputMasked ? 0 : inputMgr.getPowerButtonHeldTime(); }
+
+HalGPIO::KeyFeedback HalGPIO::takeSideKeyFeedback() {
+  KeyFeedback taken;
+  if (!BoardConfig::isPaperDiy()) return taken;
+  const InputManager::SideKeyFeedback raw = inputMgr.takeSideKeyFeedback();
+  taken.pressStarted = raw.pressStarted;
+  taken.holdReached = raw.holdReached;
+  taken.longReached = raw.longReached;
+  return taken;
+}
+
+bool HalGPIO::wasPowerClicked() const {
+  return BoardConfig::isPaperDiy() && inputMgr.wasPressed(BTN_POWER) && inputMgr.getPowerButtonHeldTime() == 0;
+}
+
+bool HalGPIO::isPowerButtonDown() const { return BoardConfig::isPaperDiy() && inputMgr.isPowerButtonDown(); }
+
+bool HalGPIO::takePowerHoldReached() { return BoardConfig::isPaperDiy() && inputMgr.takePowerHoldReached(); }
+
+void HalGPIO::setInputMasked(bool masked) { inputMasked = masked; }
+
+bool HalGPIO::setStatusLed(bool on) {
+#if FREEINK_DEVICE_PAPERDIY
+  if (!BoardConfig::isPaperDiy()) return false;
+  static bool known = false;
+  static bool lastLevel = false;
+  if (!known || on != lastLevel) {
+    if (!freeink::paperdiy::setStatusLed(on)) return true;  // retried on the next change
+    known = true;
+    lastLevel = on;
+  }
+  return true;
+#else
+  (void)on;
+  return false;
+#endif
+}
 
 bool HalGPIO::hasTouch() const { return inputMgr.hasTouch(); }
 

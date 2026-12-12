@@ -1,0 +1,126 @@
+"""End-to-end check of the PaperDIY lock, hold-to-sleep and status LED, on the real
+firmware in the desktop simulator.
+
+Needs the simulator build with a 4 second lock sleep:
+
+    export CROSSPOINT_SIM_DIR=/path/to/crosspoint-simulator
+    pio run -e simulator_paperdiy_idle
+    python3 test/paperdiy_controls_e2e.py
+
+The simulator prints "[SIM] LED on" and "[SIM] LED off" whenever the firmware switches
+the status LED, so the LED is checked from the log. Skipped when the binary is not built.
+"""
+
+import os
+import re
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
+LOCK_SLEEP_MS = 4000  # -DCROSSPOINT_LOCK_SLEEP_MS in env:simulator_paperdiy_idle
+HOME = "0:WAIT:Entering activity: Home"
+# Two taps down the home menu and Select open File Transfer's network choice.
+OPEN_TRANSFER = "DOWN;{t1}:DOWN;{t2}:ENTER"
+NETWORK_SCREEN = "NetworkModeSelection"
+SLEEP = "Sleep"
+
+
+def binary_path():
+    # The simulator runs in a temporary folder, so a relative path must be fixed first.
+    return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY))).resolve()
+
+
+def run(script, settle_s):
+    """Runs the firmware on the script and returns everything it printed."""
+    with tempfile.TemporaryDirectory(prefix="controls-e2e-") as folder:
+        root = Path(folder)
+        (root / "fs_" / "books").mkdir(parents=True)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CROSSPOINT_SIM_")}
+        env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT=script)
+        process = subprocess.Popen(
+            [str(binary_path())], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        try:
+            output, _ = process.communicate(timeout=settle_s + 60)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            output, _ = process.communicate()
+        return output
+
+
+def entered(output, activity):
+    """True when the firmware really entered the activity.
+
+    A WAIT that times out prints its own pattern, so a plain text search would find
+    the script's text. Only a stamped firmware log line counts.
+    """
+    return re.search(rf"^\[\d+\] .*Entering activity: {activity}\s*$", output, re.MULTILINE) is not None
+
+
+def led_levels(output):
+    """The status LED levels in the order the firmware set them: 1 = on, 0 = off."""
+    return [1 if match == "on" else 0 for match in re.findall(r"\[SIM\] LED (on|off)", output)]
+
+
+def pulses(levels):
+    """Number of times the LED came on."""
+    return sum(1 for i, level in enumerate(levels) if level and (i == 0 or not levels[i - 1]))
+
+
+@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+class PaperDiyControlsE2E(unittest.TestCase):
+    def test_an_accepted_key_flashes_once(self):
+        out = run(f"{HOME};300:DOWN;2500:QUIT", 5)
+        self.assertEqual(led_levels(out), [1, 0], out[-1200:])
+
+    def test_a_key_while_locked_is_refused_with_two_flashes(self):
+        # P:80 is a click: it locks. Then one key press.
+        out = run(f"{HOME};300:P:80;1200:DOWN;3000:QUIT", 6)
+        levels = led_levels(out)
+        # The lock click holds the LED on once, the refused key flashes it twice.
+        self.assertEqual(pulses(levels), 3, out[-1500:])
+        self.assertEqual(levels[-1], 0)
+
+    def test_a_locked_device_ignores_keys_and_an_unlocked_one_does_not(self):
+        locked = run(
+            f"{HOME};300:P:80;1000:DOWN;1500:DOWN;2000:ENTER;4000:QUIT",
+            8,
+        )
+        self.assertFalse(entered(locked, NETWORK_SCREEN), locked[-1500:])
+        unlocked = run(
+            f"{HOME};300:P:80;1000:DOWN;1500:DOWN;2000:ENTER;2600:P:80;3200:DOWN;3700:DOWN;4200:ENTER;"
+            "0:WAIT:Entering activity: NetworkModeSelection;100:QUIT",
+            10,
+        )
+        self.assertTrue(entered(unlocked, NETWORK_SCREEN), unlocked[-1500:])
+
+    def test_a_second_click_unlocks(self):
+        out = run(f"{HOME};300:P:80;1000:P:80;1700:DOWN;3000:QUIT", 6)
+        levels = led_levels(out)
+        # Two clicks (one pulse each) and one accepted key (one flash), no refusal.
+        self.assertEqual(pulses(levels), 3, out[-1500:])
+
+    def test_holding_the_power_button_sleeps_and_lights_the_led_meanwhile(self):
+        out = run(f"{HOME};300:P:3300;0:WAIT:Entering activity: {SLEEP};100:QUIT", 12)
+        self.assertTrue(entered(out, SLEEP), out[-1500:])
+        self.assertEqual(led_levels(out)[0], 1)  # the LED came on while it was held
+
+    def test_a_click_does_not_sleep(self):
+        out = run(f"{HOME};300:P:200;3000:QUIT", 6)
+        self.assertFalse(entered(out, SLEEP))
+
+    def test_a_locked_device_sleeps_after_the_lock_time(self):
+        out = run(f"{HOME};300:P:80;0:WAIT:Entering activity: {SLEEP};100:QUIT", 15)
+        self.assertTrue(entered(out, SLEEP), out[-1500:])
+
+    def test_unlocking_cancels_the_lock_sleep(self):
+        out = run(f"{HOME};300:P:80;1500:P:80;{300 + 1500 + LOCK_SLEEP_MS + 1500}:QUIT", 15)
+        self.assertFalse(entered(out, SLEEP))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -23,7 +23,11 @@
 
 namespace controls {
 
-constexpr unsigned long LOCK_SLEEP_MS = 3UL * 60UL * 1000UL;
+// A build can shorten the lock sleep for end-to-end tests: -DCROSSPOINT_LOCK_SLEEP_MS=<ms>.
+#ifndef CROSSPOINT_LOCK_SLEEP_MS
+#define CROSSPOINT_LOCK_SLEEP_MS (3UL * 60UL * 1000UL)
+#endif
+constexpr unsigned long LOCK_SLEEP_MS = CROSSPOINT_LOCK_SLEEP_MS;
 constexpr uint8_t IDLE_SLEEP_MINUTES = 15;
 
 struct ControlsInput {

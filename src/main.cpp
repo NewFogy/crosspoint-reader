@@ -49,6 +49,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
+#include "PaperDiyControlsRuntime.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
@@ -1010,6 +1011,13 @@ void loop() {
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
+#if FREEINK_DEVICE_PAPERDIY
+  // Lock, hold-to-sleep and the status LED. Runs before any activity reads a key.
+  if (BoardConfig::isPaperDiy() && paperDiyControlsStep(gpio, millis(), activityManager.preventAutoSleep())) {
+    enterDeepSleep();
+    return;
+  }
+#endif
 
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
   // before anything else.
