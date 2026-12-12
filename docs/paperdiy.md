@@ -27,11 +27,11 @@ Record each result so the unverified items in the SDK notes can be closed.
 3. Key A and key B: confirm which physical key is previous and which is next.
 4. Page through an EPUB in each reading orientation. Look for ghosting after repeated fast refreshes.
 5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode, and the sleep hold must end well before it.
-5a. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
-5b. A power click while the device is off turns it on and resumes the book.
-6. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
-7. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
-8. Read the battery voltage at full charge and near empty and compare with the reported percentage.
+6. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
+7. A power click while the device is off turns it on and resumes the book.
+8. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
+9. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
+10. Read the battery voltage at full charge and near empty and compare with the reported percentage.
 
 ## Controls
 
