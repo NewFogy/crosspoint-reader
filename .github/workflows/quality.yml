@@ -140,3 +140,45 @@ jobs:
             base="origin/develop"
           fi
           python3 scripts/quality/run_clang_tidy.py --build-dir build/test-asan --base "$base"
+
+  visual:
+    name: PaperDIY screenshots (desktop simulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/checkout@v6
+        with:
+          repository: NewFogy/crosspoint-simulator
+          ref: feat/paperdiy
+          path: crosspoint-simulator
+
+      - name: Install SDL2 and OpenSSL headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsdl2-dev libssl-dev curl
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install PlatformIO and image tools
+        run: python3 -m pip install platformio pillow
+
+      - name: Harness tests
+        run: python3 -m unittest discover -s test/visual/paperdiy -p 'test_*.py' -v
+
+      - name: Build the simulator
+        env:
+          CROSSPOINT_SIM_DIR: ${{ github.workspace }}/crosspoint-simulator
+        run: pio run -e simulator_paperdiy_linux
+
+      - name: Compare screenshots with the golden images
+        run: python3 test/visual/paperdiy/run_visual.py --artifacts visual-artifacts
+
+      - name: Keep actual and diff images when the comparison fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paperdiy-visual-artifacts
+          path: visual-artifacts

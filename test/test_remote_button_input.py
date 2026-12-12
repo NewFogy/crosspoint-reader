@@ -62,6 +62,8 @@ namespace BoardConfig {
   bool isX4Pro() { return x4Pro; }
   bool paperMono = false;
   bool isPaperMono() { return paperMono; }
+  bool paperDiy = false;
+  bool isPaperDiy() { return paperDiy; }
 }
 unsigned long clockMs = 1000;
 unsigned long millis() { return clockMs; }
@@ -374,6 +376,30 @@ void checkPowerClicks() {
   dispatchSleep(input, gpio, true, allowSleepAt);
   assert(slept && !forwardedRelease);
   BoardConfig::paperMono = false;
+  slept = false;
+  forwardedRelease = false;
+  // The PaperDIY SDK reports a PMIC click with a zero hold duration.
+  BoardConfig::paperDiy = true;
+  const unsigned long allowSleepAtDiy = 17200;
+  frame(17000, true, true, false, 0);
+  frame(17020, false, false, true, 0);
+  // Input was sampled during startup, but this loop reached sleep dispatch late.
+  clockMs = 17201;
+  dispatchSleep(input, gpio, true, allowSleepAtDiy, 17020);
+  assert(!slept);
+  // The double-click wait would end after the startup sleep guard expires.
+  frame(17521, false, false, false, 0);
+  dispatchSleep(input, gpio, true, allowSleepAtDiy);
+  assert(!slept);
+  // A fresh click after startup still sleeps after the double-click wait.
+  frame(17600, true, true, false, 0);
+  frame(17620, false, false, true, 0);
+  dispatchSleep(input, gpio, true, allowSleepAtDiy);
+  assert(!slept);
+  frame(18121, false, false, false, 0);
+  dispatchSleep(input, gpio, true, allowSleepAtDiy);
+  assert(slept && !forwardedRelease);
+  BoardConfig::paperDiy = false;
 
   // Wake and restart contacts must never enter the configurable click classifier.
   SETTINGS.shortPwrBtn = CrossPointSettings::PWR_SYNC;
