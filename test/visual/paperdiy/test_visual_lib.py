@@ -168,6 +168,17 @@ class RunSessionTest(unittest.TestCase):
             shots = visual_lib.run_session("fake-sim", self.steps(), Path(tmp) / "out")
             self.assertEqual([s.name for s in shots], ["one.bmp", "two.bmp"])
 
+    def test_a_relative_output_folder_still_works(self):
+        # CI passes --artifacts visual-artifacts. The simulator writes shots from another folder.
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = self.make_binary(tmp)
+            previous = os.getcwd()
+            os.chdir(tmp)
+            self.addCleanup(os.chdir, previous)
+            shots = visual_lib.run_session(binary, self.steps(), "relative-out")
+            self.assertEqual([s.name for s in shots], ["one.bmp", "two.bmp"])
+            self.assertTrue(all(s.is_file() for s in shots))
+
     def test_nonzero_exit_is_an_error_that_names_the_log(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = self.make_binary(tmp)

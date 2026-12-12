@@ -146,9 +146,9 @@ def shots_in(steps):
 
 def run_session(binary, steps, out_dir, timeout=180):
     """Run one simulator process on a fresh SD folder and return the screenshot paths."""
-    out_dir = Path(out_dir)
+    # The simulator runs in a temporary folder, so relative paths must be fixed first.
+    out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    # The simulator runs in a temporary folder, so a relative path must be fixed first.
     binary = Path(binary).resolve()
     with tempfile.TemporaryDirectory(prefix="paperdiy-sd-") as sd:
         books = Path(sd) / "books"
