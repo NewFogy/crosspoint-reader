@@ -131,7 +131,10 @@ jobs:
         run: cmake --build build/test-asan -j "$(nproc)"
 
       - name: Run
-        run: ctest --test-dir build/test-asan --output-on-failure -j "$(nproc)"
+        # FontCacheManagerTest replaces the global operator delete to count allocations,
+        # which AddressSanitizer on Linux reports as an allocation mismatch. It still runs,
+        # without the sanitizer, in the "unit-tests" job of ci.yml.
+        run: ctest --test-dir build/test-asan --output-on-failure -j "$(nproc)" -E FontCacheManagerTest
 
       - name: clang-tidy on changed files
         env:
