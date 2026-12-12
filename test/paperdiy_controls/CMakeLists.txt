@@ -10,3 +10,4 @@ endfunction()
 
 add_controls_test(PaperDiyControlsTest PaperDiyControlsTest.cpp)
 add_controls_test(LedSequencerTest LedSequencerTest.cpp)
+add_controls_test(RetryGateTest RetryGateTest.cpp)
