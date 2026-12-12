@@ -208,15 +208,8 @@ Result validateImageFile(const char* sdPath, size_t partitionSize) {
     pos += dataLen;
   }
 
-  if (tagScanner.verdict() == board_tag::Verdict::WrongBoard) {
-    LOG_ERR("FLASH", "validate: wrong board: image=%s device=%.*s", tagScanner.foundName(),
-            static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
-    mbedtls_sha256_free(&shaCtx);
-    file.close();
-    return Result::WRONG_BOARD;
-  }
-  if (tagScanner.verdict() == board_tag::Verdict::Untagged) {
-    LOG_ERR("FLASH", "validate: image has no board tag; this build only installs images tagged %.*s",
+  if (tagScanner.verdict() != board_tag::Verdict::Accept) {
+    LOG_ERR("FLASH", "validate: wrong board: image tag: %s, this board: %.*s", tagScanner.tagText(),
             static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
     mbedtls_sha256_free(&shaCtx);
     file.close();

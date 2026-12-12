@@ -216,15 +216,9 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return true;
   });
 
-  if (wrongChip || tagScanner.mismatch()) {
-    LOG_ERR("OTA", "Firmware install aborted: wrong device");
-    esp_ota_abort(otaHandle);
-    return WRONG_DEVICE_ERROR;
-  }
-
-  if (fetchOk && flashOk && tagScanner.verdict() == board_tag::Verdict::Untagged) {
-    LOG_ERR("OTA", "image has no board tag; this build only installs images tagged %.*s",
-            static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
+  if (wrongChip || tagScanner.verdictAfter(fetchOk, flashOk) != board_tag::Verdict::Accept) {
+    LOG_ERR("OTA", "Firmware install aborted: wrong device (chip ok: %d, image tag: %s, this board: %.*s)", !wrongChip,
+            tagScanner.tagText(), static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
     esp_ota_abort(otaHandle);
     return WRONG_DEVICE_ERROR;
   }

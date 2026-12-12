@@ -48,6 +48,18 @@ class Scanner {
   const char* foundName() const { return mismatchFound ? captured : ""; }
   // True once this board's own tag has been seen.
   bool matched() const { return matchFound; }
+  // What the scan found, for a log line: the other board's name, "this board", or
+  // "no board tag".
+  const char* tagText() const {
+    if (mismatchFound) return captured;
+    return matchFound ? "this board" : "no board tag";
+  }
+  // The verdict for an update that may have stopped early: a missing tag only counts
+  // once the whole image arrived (fetchOk) and was written (flashOk). A mismatch is
+  // refused whenever it was seen.
+  Verdict verdictAfter(bool fetchOk, bool flashOk, bool requireTag = REQUIRE_TAG) const {
+    return verdict(requireTag && fetchOk && flashOk);
+  }
   // The decision, valid only after the WHOLE image was fed (an untagged image looks
   // the same as one whose tag has not arrived yet). A mismatch is refused always; a
   // missing tag is refused only when requireTag is set.
