@@ -59,6 +59,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/CrossPointWebServer.h"
+#include "network/RestartPolicy.h"
 #include "network/NetworkPolicy.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
@@ -193,10 +194,25 @@ static void armSilentReboot(const uint32_t target) {
   silentRebootMagic = SILENT_REBOOT_MAGIC;
 }
 
+// The PaperDIY never restarts itself (src/network/RestartPolicy.h). The caller has
+// already disconnected, so finish the job here: switch the radio fully off, so Wi-Fi
+// is off after every session (spec R2), and log the heap so the first-flash soak test
+// can show whether fragmentation is a problem without the reboot.
+static bool skipHeapCleanupRestart() {
+  if (!restart_policy::avoidHeapCleanupRestart()) return false;
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_OFF);
+  LOG_INF("MAIN", "Wi-Fi session ended without a restart: heap free=%u largest=%u, psram free=%u",
+          static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()),
+          static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+  return true;
+}
+
 // Returns instead of rebooting when sleep supersedes the reboot; callers keep
 // running in that case.
 static void silentRestartTo(const uint32_t target, const char* targetName) {
   if (deepSleepInProgress) return;  // sleeping supersedes the heap-defrag reboot
+  if (skipHeapCleanupRestart()) return;
   armSilentReboot(target);
   LOG_DBG("MAIN", "Silent restart (target=%s)", targetName);
   // E-ink retains the previous frame until the target's first paint lands
@@ -217,6 +233,7 @@ void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, 
 
 void silentRestartToJoinNetwork() {
   if (deepSleepInProgress) return;
+  if (restart_policy::avoidHeapCleanupRestart()) return;  // runs on the way in: leave Wi-Fi alone
 #if FREEINK_CAP_TOUCH
   // A software reset would cycle touch/frontlight rails; those boards proceed
   // into Join Network without the fresh-heap reboot (return, don't stop WiFi —

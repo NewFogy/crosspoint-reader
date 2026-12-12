@@ -100,19 +100,30 @@ class PaperDiyControlsE2E(unittest.TestCase):
         self.assertTrue(entered(unlocked, NETWORK_SCREEN), unlocked[-1500:])
 
     def test_ending_a_file_transfer_session_does_not_restart_or_unlock(self):
-        # Home -> File Transfer -> Create Hotspot (as in sync_session_e2e), lock the device while the
-        # server runs, wait for the 4 s idle limit to end the session, then press a key.
-        # The device must not restart (that would also drop the lock): the key is refused with
-        # the two-flash warning, so the LED comes on three times in all (lock click + refusal).
-        script = (
+        # Home -> File Transfer -> Create Hotspot (as in sync_session_e2e), then the 4 s idle limit
+        # ends the session. The device must not restart (a restart would also drop the lock).
+        to_hotspot = (
             f"{HOME};300:DOWN;700:DOWN;1100:ENTER;"
             "0:WAIT:Entering activity: NetworkModeSelection;800:DOWN;1200:DOWN;1600:ENTER;"
-            "0:WAIT:Web server started;500:P:80;0:WAIT:ending the sync session;1500:DOWN;3500:QUIT"
+            "0:WAIT:Web server started;"
         )
-        out = run(script, 30, {"CROSSPOINT_SIM_HTTP_PORT": "18093"})
-        self.assertIn("ending the sync session", out)
-        self.assertNotIn("Silent restart", out, out[-1500:])
-        self.assertEqual(pulses(led_levels(out)), 3, out[-1500:])
+        keys_after = "1500:DOWN;2000:DOWN;2500:DOWN;3000:ENTER;5000:QUIT"
+        env = {"CROSSPOINT_SIM_HTTP_PORT": "18093"}
+
+        def activities_after_the_session(output):
+            tail = output[output.index("ending the sync session") :]
+            return re.findall(r"^\[\d+\] .*Entering activity: (\w+)\s*$", tail, re.MULTILINE)
+
+        unlocked = run(to_hotspot + "0:WAIT:ending the sync session;" + keys_after, 40, env)
+        self.assertNotIn("Silent restart", unlocked, unlocked[-1500:])
+        self.assertIn("Wi-Fi session ended without a restart", unlocked)
+        # Control: with the keys free, three steps down and Select open the Library.
+        self.assertEqual(activities_after_the_session(unlocked), ["Home", "Library"], unlocked[-1500:])
+
+        locked = run(to_hotspot + "500:P:80;0:WAIT:ending the sync session;" + keys_after, 40, env)
+        self.assertNotIn("Silent restart", locked, locked[-1500:])
+        # Still locked after the session: the same keys open nothing, and the 4 s lock timer sleeps it.
+        self.assertEqual(activities_after_the_session(locked), ["Home", "Sleep"], locked[-1500:])
 
     def test_a_second_click_unlocks(self):
         out = run(f"{HOME};300:P:80;1000:P:80;1700:DOWN;3000:QUIT", 6)

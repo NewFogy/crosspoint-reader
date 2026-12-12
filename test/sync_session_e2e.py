@@ -146,8 +146,20 @@ class SyncSessionIdleTest(unittest.TestCase):
     def test_the_server_and_radio_are_shut_down_and_home_is_shown(self):
         self.assertIsNotNone(self.ended_at(timeout=IDLE_LIMIT_MS / 1000 + 10))
         self.assertIsNotNone(self.sim.wait_for("Web server stopped", 5), "server was not stopped")
-        home = self.sim.wait_for("Silent restart (target=home)", 5)
-        self.assertIsNotNone(home, "did not return home")
+        # The PaperDIY never restarts itself: the session ends in place and Home comes back.
+        self.assertIsNotNone(self.sim.wait_for("Wi-Fi session ended without a restart", 5), "radio was not shut down")
+        self.assertIsNone(self.sim.stamp_of("Silent restart"), "the device restarted")
+        # Home must come back AFTER the session ended (Home was also entered at boot).
+        ended = self.sim.stamp_of("ending the sync session")
+        deadline = time.monotonic() + 5
+        back_home = False
+        while time.monotonic() < deadline and not back_home:
+            for line in self.sim.text().splitlines():
+                match = STAMP.match(line)
+                if match and int(match.group(1)) >= ended and "Entering activity: Home" in line:
+                    back_home = True
+            time.sleep(0.1)
+        self.assertTrue(back_home, "did not return home")
         time.sleep(0.5)
         self.assertFalse(self.sim.server_up(), "the server still answers after the session ended")
 
