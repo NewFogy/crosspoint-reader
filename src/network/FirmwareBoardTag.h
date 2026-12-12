@@ -11,11 +11,21 @@
 //
 // The tag is "CROSSPOINT-BOARD-V1:<board>;" stored once in .rodata — the
 // scanner's needle references the same array, so a CrossPoint image contains
-// exactly one occurrence. Images without a tag (other projects, forks, older
-// releases) are allowed: the guard only rejects a tag naming a DIFFERENT
-// board.
+// exactly one occurrence. A tag naming a DIFFERENT board is always refused.
+// Whether an image with NO tag (other projects, forks, older releases) is allowed
+// is a build choice: upstream boards allow it, the PaperDIY builds refuse it
+// (-DCROSSPOINT_REQUIRE_BOARD_TAG=1, see platformio.ini and the spec, R4).
+
+#ifndef CROSSPOINT_REQUIRE_BOARD_TAG
+#define CROSSPOINT_REQUIRE_BOARD_TAG 0
+#endif
 
 namespace board_tag {
+
+// True when this build refuses an image that carries no board tag.
+constexpr bool REQUIRE_TAG = CROSSPOINT_REQUIRE_BOARD_TAG != 0;
+
+enum class Verdict { Accept, WrongBoard, Untagged };
 
 // Full tag: magic prefix + board name + ';'.
 extern const char TAG[];
@@ -36,6 +46,16 @@ class Scanner {
   bool mismatch() const { return mismatchFound; }
   // Board name from the offending tag, for logging (empty until mismatch()).
   const char* foundName() const { return mismatchFound ? captured : ""; }
+  // True once this board's own tag has been seen.
+  bool matched() const { return matchFound; }
+  // The decision, valid only after the WHOLE image was fed (an untagged image looks
+  // the same as one whose tag has not arrived yet). A mismatch is refused always; a
+  // missing tag is refused only when requireTag is set.
+  Verdict verdict(bool requireTag = REQUIRE_TAG) const {
+    if (mismatchFound) return Verdict::WrongBoard;
+    if (requireTag && !matchFound) return Verdict::Untagged;
+    return Verdict::Accept;
+  }
 
  private:
   static constexpr size_t MAX_NAME = 23;
@@ -44,6 +64,7 @@ class Scanner {
   size_t magicMatched = 0;
   bool capturing = false;
   bool mismatchFound = false;
+  bool matchFound = false;
 };
 
 }  // namespace board_tag
