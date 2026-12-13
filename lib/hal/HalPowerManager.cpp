@@ -106,7 +106,8 @@ static void waitForPowerButtonRelease() {
   }
 }
 
-// Reached only when the PM1 shutdown did not cut power, which means USB keeps the board running.
+// Reached when the PM1 shutdown did not cut power, which normally means USB keeps the board running (or the
+// writes failed). The loop asks again every usb_wake::SHUTDOWN_RESEND_MS, so unplugging USB ends the nap.
 // The power button is wired only to the PM1, so a deep-sleeping ESP could never see it: instead the
 // board naps in light sleep and looks at the power button and both side keys every usb_wake::POLL_MS.
 // A press of any of them boots the firmware afresh, as a wake from deep sleep would. The decision
@@ -118,7 +119,10 @@ static void waitForPowerButtonRelease() {
   // The sleep hold may still be down when the nap starts, so until the PM1 says otherwise the button counts as held.
   // A read that fails keeps the last answer: it must not look like a release and arm the wake early.
   bool power = true;
+  usb_wake::ShutdownResend shutdown;
   while (true) {
+    // If USB is pulled during the nap, this is the request that finally cuts the power (one I2C write a second).
+    if (shutdown.due(millis())) freeink::m5pm1::requestShutdown();
     bool read = false;
     if (freeink::paperdiy::readPowerButtonPressed(&read)) power = read;
     const bool up = digitalRead(keys.up) == LOW;

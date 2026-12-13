@@ -144,6 +144,13 @@ class UsbPoweredSleep(unittest.TestCase):
         self.assertIn("esp_light_sleep_start()", body)
         self.assertNotIn("deepSleep", body)
 
+    def test_the_nap_asks_the_pm1_to_cut_the_power_again_inside_its_loop(self):
+        body = self.text.split("static void sleepUntilWakeOnUsb()", 1)[1].split("\n}\n", 1)[0]
+        loop = body.split("while (true) {", 1)[1]
+        self.assertIn("usb_wake::ShutdownResend", body)
+        self.assertIn("freeink::m5pm1::requestShutdown()", loop)
+        self.assertLess(loop.index("shutdown.due("), loop.index("esp_light_sleep_start()"))
+
     def test_it_restarts_like_a_deep_sleep_wake_would(self):
         body = self.text.split("static void sleepUntilWakeOnUsb()", 1)[1].split("\n}\n", 1)[0]
         self.assertIn("esp_restart();", body)

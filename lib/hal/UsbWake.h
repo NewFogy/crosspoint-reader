@@ -16,7 +16,27 @@ constexpr unsigned long POLL_MS = 100;
 // device asleep for ever). After this long a held level counts as a wake request.
 constexpr unsigned long RELEASE_WAIT_MS = 5000;
 
+// Source: the vendor demo sends the shutdown again every second until the power goes
+// (M5PaperDIY-UserDemo at 71748ca, main/apps/app_shutdown/app_shutdown.cpp:297-305).
+constexpr unsigned long SHUTDOWN_RESEND_MS = 1000;
+
 enum class Reason { None, PowerButton, SideKey };
+
+// While the board naps on USB power it asks the PM1 to cut the power again from time to time: if the cable is
+// pulled the request then takes effect, and the board stops polling on its battery.
+class ShutdownResend {
+ public:
+  bool due(unsigned long nowMs) {
+    if (sent_ && nowMs - lastMs_ < SHUTDOWN_RESEND_MS) return false;
+    sent_ = true;
+    lastMs_ = nowMs;
+    return true;
+  }
+
+ private:
+  bool sent_ = false;
+  unsigned long lastMs_ = 0;
+};
 
 class Tracker {
  public:
