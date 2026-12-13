@@ -145,6 +145,16 @@ class PaperDiyControlsE2E(unittest.TestCase):
         # Two clicks (one pulse each) and one accepted key (one flash), no refusal.
         self.assertEqual(pulses(levels), 3, out[-1500:])
 
+    def test_a_new_image_is_confirmed_only_once_the_first_screen_is_up(self):
+        # Rollback stays armed until the boot got this far (src/util/BootConfirm.h), so an image
+        # that crashes during start-up goes back to the old one.
+        out = run(f"{HOME};1000:QUIT", 6)
+        confirmed = re.search(r"^\[(\d+)\] .*\[MAIN\] Boot confirmed", out, re.MULTILINE)
+        home = re.search(r"^\[(\d+)\] .*Entering activity: Home", out, re.MULTILINE)
+        self.assertTrue(confirmed, out[-1500:])
+        self.assertTrue(home, out[-1500:])
+        self.assertGreaterEqual(int(confirmed.group(1)), int(home.group(1)) - 1, "confirmed before the first screen")
+
     def test_holding_the_power_button_sleeps_and_lights_the_led_meanwhile(self):
         out = run(f"{HOME};300:P:3300;0:WAIT:Going to sleep;100:QUIT", 12)
         self.assertTrue(slept(out), out[-1500:])

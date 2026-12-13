@@ -41,3 +41,7 @@ add_policy_test(SleepPolicyLeavesTest SleepPolicyTest.cpp
 add_policy_test(ImageIntegrityDefaultTest ImageIntegrityTest.cpp DEFINES EXPECT_REQUIRED=0)
 add_policy_test(ImageIntegrityRequiredTest ImageIntegrityTest.cpp
   DEFINES CROSSPOINT_REQUIRE_IMAGE_DIGEST=1 EXPECT_REQUIRED=1)
+
+add_policy_test(BootConfirmDefaultTest BootConfirmTest.cpp DEFINES EXPECT_DEFERS=0)
+add_policy_test(BootConfirmDeferredTest BootConfirmTest.cpp
+  DEFINES CROSSPOINT_CONFIRM_BOOT_LATE=1 EXPECT_DEFERS=1)

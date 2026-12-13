@@ -21,6 +21,7 @@ REQUIRE_TAG_FLAG = "-DCROSSPOINT_REQUIRE_BOARD_TAG=1"
 AVOID_RESTART_FLAG = "-DCROSSPOINT_AVOID_HEAP_RESTART=1"
 LEAVE_SCREEN_FLAG = "-DCROSSPOINT_SLEEP_LEAVES_SCREEN=1"
 REQUIRE_DIGEST_FLAG = "-DCROSSPOINT_REQUIRE_IMAGE_DIGEST=1"
+CONFIRM_LATE_FLAG = "-DCROSSPOINT_CONFIRM_BOOT_LATE=1"
 REFERENCE = re.compile(r"\$\{([^.}]+(?:\.[^.}]+)?)\.([^}]+)\}")
 
 
@@ -96,6 +97,11 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertIn(REQUIRE_DIGEST_FLAG, flags(self.parser, env))
 
+    def test_every_paperdiy_env_confirms_an_update_only_after_a_good_boot(self):
+        for env in PAPERDIY_ENVS:
+            with self.subTest(env=env):
+                self.assertIn(CONFIRM_LATE_FLAG, flags(self.parser, env))
+
     def test_every_paperdiy_env_selects_the_paperdiy_device(self):
         for env in PAPERDIY_ENVS:
             with self.subTest(env=env):
@@ -118,6 +124,7 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
                 self.assertNotIn("CROSSPOINT_AVOID_HEAP_RESTART", joined)
                 self.assertNotIn("CROSSPOINT_SLEEP_LEAVES_SCREEN", joined)
                 self.assertNotIn("CROSSPOINT_REQUIRE_IMAGE_DIGEST", joined)
+                self.assertNotIn("CROSSPOINT_CONFIRM_BOOT_LATE", joined)
 
 
 class ResolverTest(unittest.TestCase):
