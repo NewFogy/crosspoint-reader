@@ -204,6 +204,10 @@ class HalGPIO {
   enum class WakeupReason { PowerButton, AfterFlash, AfterUSBPower, Other };
 
   WakeupReason getWakeupReason() const;
+  WakeupReason readWakeupReason() const;  // the computation behind getWakeupReason; call that one
+  // PaperDIY on USB power: the sleep ends in a software restart, which the boot code would take for a plain restart
+  // and show the splash. Called just before that restart, it makes the next boot read as a power button wake.
+  static void markUsbNapWake();
 
   // Button indices
   static constexpr uint8_t BTN_BACK = 0;

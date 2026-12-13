@@ -125,6 +125,7 @@ static void waitForPowerButtonRelease() {
     // If light sleep returns an error at once, still wait a poll period so this loop cannot spin on the I2C bus.
     if (esp_light_sleep_start() != ESP_OK) delay(usb_wake::POLL_MS);
   }
+  HalGPIO::markUsbNapWake();
   esp_restart();
 }
 #endif

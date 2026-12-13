@@ -20,6 +20,9 @@
 HalGPIO gpio;
 
 namespace {
+// Left in RTC memory by markUsbNapWake() just before the software restart that ends a USB nap.
+RTC_NOINIT_ATTR uint32_t usbNapMarker;
+constexpr uint32_t USB_NAP_MARKER = 0x05B0A9E1;  // Source: our choice, any value unlikely in uninitialised memory
 constexpr char HW_NAMESPACE[] = "cphw";
 constexpr char NVS_KEY_DEV_OVERRIDE[] = "dev_ovr";  // 0=auto, 1=x4, 2=x3
 constexpr char NVS_KEY_DEV_CACHED[] = "dev_det";    // 0=unknown, 1=x4, 2=x3
@@ -422,11 +425,18 @@ bool HalGPIO::coldBootImpliesPowerButton() const {
          BoardConfig::isMetalioEInk4();
 }
 
-HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
+HalGPIO::WakeupReason HalGPIO::readWakeupReason() const {
   const auto wakeupCause = esp_sleep_get_wakeup_cause();
   const auto resetReason = esp_reset_reason();
 
   const bool usbConnected = isUsbConnected();
+
+  // The USB nap restarts the chip in software after leaving a marker (markUsbNapWake). The marker is used once, so
+  // a later restart for another reason is not mistaken for it. RTC memory keeps its value across the restart.
+  if (resetReason == ESP_RST_SW && usbNapMarker == USB_NAP_MARKER) {
+    usbNapMarker = 0;
+    return WakeupReason::PowerButton;
+  }
 
   if (resetReason == ESP_RST_DEEPSLEEP &&
       (wakeupCause == ESP_SLEEP_WAKEUP_GPIO || wakeupCause == ESP_SLEEP_WAKEUP_EXT1)) {
@@ -444,3 +454,11 @@ HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
   }
   return WakeupReason::Other;
 }
+
+// Worked out once per boot: the answer cannot change, and reading the marker uses it up.
+HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
+  static const WakeupReason reason = readWakeupReason();
+  return reason;
+}
+
+void HalGPIO::markUsbNapWake() { usbNapMarker = USB_NAP_MARKER; }
