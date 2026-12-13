@@ -122,8 +122,11 @@ class PaperDiyControlsE2E(unittest.TestCase):
             self.assertEqual(led_levels(out), [], out[-1200:])
 
     def test_a_key_while_locked_is_refused_with_two_flashes(self):
-        # P:80 is a click: it locks. Then one key press.
-        out = run(f"{HOME};300:P:80;1200:DOWN;3000:QUIT", 6)
+        # P:250 is a click (a power press far shorter than the 3 s hold): it locks. Then one key press.
+        # 250 ms, not shorter: the firmware looks at the button once per loop pass, and a pass on a loaded CI runner
+        # can take longer than a very short press.
+        out = run(f"{HOME};300:P:250;1200:DOWN;3000:QUIT", 6)
+        self.assertIn("Controls locked", out, out[-1500:])
         levels = led_levels(out)
         # The lock click holds the LED on once, the refused key flashes it twice.
         self.assertEqual(pulses(levels), 3, out[-1500:])
@@ -131,12 +134,12 @@ class PaperDiyControlsE2E(unittest.TestCase):
 
     def test_a_locked_device_ignores_keys_and_an_unlocked_one_does_not(self):
         locked = run(
-            f"{HOME};300:P:80;1000:DOWN;1500:DOWN;2000:ENTER;4000:QUIT",
+            f"{HOME};300:P:250;1000:DOWN;1500:DOWN;2000:ENTER;4000:QUIT",
             8,
         )
         self.assertFalse(entered(locked, NETWORK_SCREEN), locked[-1500:])
         unlocked = run(
-            f"{HOME};300:P:80;1000:DOWN;1500:DOWN;2000:ENTER;2600:P:80;3200:DOWN;3700:DOWN;4200:ENTER;"
+            f"{HOME};300:P:250;1000:DOWN;1500:DOWN;2000:ENTER;2600:P:250;3200:DOWN;3700:DOWN;4200:ENTER;"
             "0:WAIT:Entering activity: NetworkModeSelection;100:QUIT",
             10,
         )
@@ -165,15 +168,19 @@ class PaperDiyControlsE2E(unittest.TestCase):
         # Control: with the keys free, three steps down and Select open the Library.
         self.assertEqual(activities_after_the_session(unlocked), ["Home", "Library"], unlocked[-1500:])
 
-        locked = run(to_hotspot + "500:P:80;0:WAIT:ending the sync session;" + keys_after, 40, env)
+        locked = run(to_hotspot + "500:P:250;0:WAIT:ending the sync session;" + keys_after, 40, env)
         self.assertNotIn("Silent restart", locked, locked[-1500:])
         self.assertNotIn("[SIM] RESTART requested", locked)
+        # The click came while the server ran, so the device must say it locked before the session ended.
+        self.assertIn("Controls locked", locked, locked[-1500:])
+        self.assertLess(locked.index("Controls locked"), locked.index("ending the sync session"), locked[-1500:])
         # Still locked after the session: the same keys open nothing, and the 4 s lock timer sleeps it.
         self.assertEqual(activities_after_the_session(locked), ["Home", "LeaveScreenSleep"], locked[-1500:])
         self.assertTrue(slept(locked), locked[-1500:])
 
     def test_a_second_click_unlocks(self):
-        out = run(f"{HOME};300:P:80;1000:P:80;1700:DOWN;3000:QUIT", 6)
+        out = run(f"{HOME};300:P:250;1000:P:250;1700:DOWN;3000:QUIT", 6)
+        self.assertLess(out.index("Controls locked"), out.index("Controls unlocked"), out[-1500:])
         levels = led_levels(out)
         # Two clicks (one pulse each) and one accepted key (one flash), no refusal.
         self.assertEqual(pulses(levels), 3, out[-1500:])
@@ -199,11 +206,11 @@ class PaperDiyControlsE2E(unittest.TestCase):
         self.assertFalse(slept(out))
 
     def test_a_locked_device_sleeps_after_the_lock_time(self):
-        out = run(f"{HOME};300:P:80;0:WAIT:Going to sleep;100:QUIT", 15)
+        out = run(f"{HOME};300:P:250;0:WAIT:Going to sleep;100:QUIT", 15)
         self.assertTrue(slept(out), out[-1500:])
 
     def test_unlocking_cancels_the_lock_sleep(self):
-        out = run(f"{HOME};300:P:80;1500:P:80;{300 + 1500 + LOCK_SLEEP_MS + 1500}:QUIT", 15)
+        out = run(f"{HOME};300:P:250;1500:P:250;{300 + 1500 + LOCK_SLEEP_MS + 1500}:QUIT", 15)
         self.assertFalse(slept(out))
 
 
