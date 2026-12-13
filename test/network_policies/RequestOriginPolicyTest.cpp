@@ -2,9 +2,9 @@
 
 #include "network/RequestOriginPolicy.h"
 
-using request_origin::Verdict;
 using request_origin::check;
 using request_origin::isDeviceHost;
+using request_origin::Verdict;
 
 TEST(RequestOriginHost, AcceptsTheNamesTheDeviceIsReachedBy) {
   EXPECT_TRUE(isDeviceHost("192.168.4.1"));
@@ -63,7 +63,8 @@ TEST(RequestOriginCheck, AForeignOriginIsRefusedOnAReadToo) {
 TEST(RequestOriginCheck, AnOldBrowserWithOnlyFetchMetadataStillCannotPostFromAnotherSite) {
   EXPECT_EQ(check(true, "192.168.4.1", "", "cross-site"), Verdict::ForeignSite);
   EXPECT_EQ(check(true, "192.168.4.1", "", "same-site"), Verdict::ForeignSite);
-  EXPECT_EQ(check(false, "192.168.4.1", "", "cross-site"), Verdict::Allow);  // a link or image: it cannot read the answer
+  EXPECT_EQ(check(false, "192.168.4.1", "", "cross-site"),
+            Verdict::Allow);  // a link or image: it cannot read the answer
 }
 
 TEST(RequestOriginCheck, TheOriginMustMatchTheHostIncludingThePort) {

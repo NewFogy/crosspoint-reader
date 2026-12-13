@@ -257,6 +257,11 @@ jobs:
         env:
           SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
 
+      - name: Other sites cannot post to the device or open its WebSocket, end to end
+        run: python3 test/web_origin_e2e.py -v
+        env:
+          SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
+
       - name: Settings from the device web page, end to end
         run: python3 test/web_settings_e2e.py -v
         env:

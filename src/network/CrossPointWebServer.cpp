@@ -44,6 +44,7 @@
 #include "FontInstaller.h"
 #include "OpdsServerStore.h"
 #include "ProtectedPaths.h"
+#include "RequestOriginPolicy.h"
 #include "SdCardFontSystem.h"
 #include "SettingsList.h"
 #include "WebDAVHandler.h"
@@ -372,6 +373,18 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
   CrossPointWebServer& owner_;
 };
 
+namespace {
+// The WebSocket library calls this for every header of a handshake (RequestOriginPolicy.h). "Host" is
+// listed so the library counts it; a handshake without one is refused.
+const char* kWsMandatoryHeaders[] = {"Host"};  // not const: the library takes `const char* []`
+
+void guardWebSocketHandshake(WebSocketsServer& ws) {
+  ws.onValidateHttpHeader(
+      [](String name, String value) { return request_origin::handshakeHeaderAllowed(name.c_str(), value.c_str()); },
+      kWsMandatoryHeaders, 1);
+}
+}  // namespace
+
 void CrossPointWebServer::begin(GfxRenderer& renderer) {
   if (running) {
     LOG_DBG("WEB", "Web server already running");
@@ -451,6 +464,23 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
     });
   }
 
+  // Refuse requests that a web page in the owner's browser sends (RequestOriginPolicy.h): another site's
+  // POST, and any request under a name that is not the device's (DNS rebinding). Browsers add these
+  // headers themselves and a page cannot change them; curl and WebDAV clients send none.
+  server->addMiddleware([](WebServer& s, Middleware::Callback next) {
+    const auto method = s.method();
+    const bool changes = method != HTTP_GET && method != HTTP_HEAD && method != HTTP_OPTIONS;
+    const String host = s.header("Host");
+    const String origin = s.header("Origin");
+    const String site = s.header("Sec-Fetch-Site");
+    if (request_origin::check(changes, host.c_str(), origin.c_str(), site.c_str()) == request_origin::Verdict::Allow) {
+      return next();
+    }
+    LOG_ERR("WEB", "Refused a request from another site (host '%s', origin '%s')", host.c_str(), origin.c_str());
+    s.send(403, "text/plain", "Forbidden");
+    return true;
+  });
+
   // Setup routes
   LOG_DBG("WEB", "Setting up routes...");
   server->addHandler(new RouteHandler(*this));  // Deleted with the WebServer (stop() resets it)
@@ -460,9 +490,9 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
   // Collect WebDAV headers and register handler
   // If-None-Match is collected so static pages and plugin files can answer conditional GETs with 304,
   // and Host for the captive-portal check
-  const char* collectedHeaders[] = {"Depth",      "Destination", "Overwrite",     "If",
-                                    "Lock-Token", "Timeout",     "If-None-Match", "Host"};
-  server->collectHeaders(collectedHeaders, 8);
+  const char* collectedHeaders[] = {"Depth",   "Destination",   "Overwrite", "If",     "Lock-Token",
+                                    "Timeout", "If-None-Match", "Host",      "Origin", "Sec-Fetch-Site"};
+  server->collectHeaders(collectedHeaders, 10);
   server->addHandler(new WebDAVHandler());  // Note: WebDAVHandler will be deleted by WebServer when server is stopped
   LOG_DBG("WEB", "WebDAV handler initialized");
 
@@ -471,6 +501,7 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
   // Start WebSocket server for fast binary uploads
   LOG_DBG("WEB", "Starting WebSocket server on port %d...", wsPort);
   wsServer.reset(new WebSocketsServer(wsPort));
+  guardWebSocketHandshake(*wsServer);
   std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
   wsInstance = const_cast<CrossPointWebServer*>(this);
   wsServer->begin();
@@ -513,6 +544,7 @@ void CrossPointWebServer::resumeTransferServices() {
     auto* ws = new (std::nothrow) WebSocketsServer(wsPort);
     if (ws) {
       wsServer.reset(ws);
+      guardWebSocketHandshake(*wsServer);
       std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
       wsServer->begin();
       wsServer->onEvent(wsEventCallback);

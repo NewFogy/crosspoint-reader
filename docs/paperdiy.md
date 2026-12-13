@@ -159,10 +159,15 @@ The battery is small, so the radio stays off unless you start a sync.
   fresh for each session and shown on the screen next to the network name, and the Wi-Fi QR code carries it, so
   joining is still one scan (`src/network/HotspotCredentials.h`). The device web page can change Wi-Fi and sync
   passwords over plain HTTP, so an open network would have let anyone in range read them.
-- **Other web sites cannot call the device.** Upstream CrossPoint tells browsers any site may use its web server.
-  The PaperDIY turns that off (`CROSSPOINT_NO_CROSS_ORIGIN`, `src/network/CorsPolicy.h`), so a page open in your
-  phone's browser cannot read your files or settings through the device. The device's own pages, WebDAV
-  clients and curl are not affected. Web apps from other sites that used the upstream API will not work.
+- **Other web sites cannot use the device.** A page open in your phone's browser can try three things: read
+  the device's answers (upstream CrossPoint allows this to every site; the PaperDIY turns it off,
+  `CROSSPOINT_NO_CROSS_ORIGIN`, `src/network/CorsPolicy.h`), send it a form post or a WebSocket upload, or
+  reach it under the page's own name (DNS rebinding). The server refuses the last two by checking the Host,
+  Origin and Sec-Fetch-Site headers that the browser adds and a page cannot change
+  (`src/network/RequestOriginPolicy.h`, `test/web_origin_e2e.py`). The device's own pages, WebDAV clients and
+  curl are not affected; a web app from another site that used the upstream API will not work. A page served
+  from another device's address on the same LAN looks like a device page to the WebSocket check; that is not
+  covered.
 - **The Bluetooth page turner is off until you turn it on.** It is not Wi-Fi, but it is a radio too. A fresh
   settings file has it off (`lib/BlePageTurner`, `Config::enabled`). Only that module can start the Bluetooth stack
   (`test/test_radio_policy_guard.py` checks it), it stops looking for a remote after 30 s with no connection,
@@ -289,13 +294,14 @@ python3 test/test_paperdiy_controls_wiring.py
 node --test test/files_page_keepalive.test.js
 
 # host tests for the update, network and session rules (ctest, from test/)
-ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|BatteryPolicy|SyncSession|SyncStartPolicy|PaperDiyControls|ImageIntegrity|ReleaseVersion|UpdateLog|HotspotCredentials|UsbWake|ReaderTimings|StatusLed|ProtectedPaths|CorsPolicy"
+ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|BatteryPolicy|SyncSession|SyncStartPolicy|PaperDiyControls|ImageIntegrity|ReleaseVersion|UpdateLog|HotspotCredentials|UsbWake|ReaderTimings|StatusLed|ProtectedPaths|CorsPolicy|RequestOrigin"
 
 # screenshots and the idle timeout end to end (need the simulator builds)
 python3 test/visual/paperdiy/run_visual.py
 pio run -e simulator_paperdiy_idle && python3 test/sync_session_e2e.py
 python3 test/paperdiy_controls_e2e.py && python3 test/low_battery_sync_e2e.py
 python3 test/paperdiy_orientation_e2e.py && python3 test/web_settings_e2e.py && python3 test/ws_upload_e2e.py
+python3 test/web_origin_e2e.py
 pip install playwright && playwright install chromium && python3 test/web_layout_e2e.py
 ```
 
