@@ -237,6 +237,11 @@ jobs:
         env:
           SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
 
+      - name: A slow upload keeps the session alive, end to end
+        run: python3 test/ws_upload_e2e.py -v
+        env:
+          SIM_BINARY: .pio/build/simulator_paperdiy_idle_linux/program
+
       - name: Settings from the device web page, end to end
         run: python3 test/web_settings_e2e.py -v
         env:

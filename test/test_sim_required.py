@@ -44,7 +44,7 @@ class SkipOnlyOutsideCi(unittest.TestCase):
 class TheEndToEndFilesUseIt(unittest.TestCase):
     def test_no_file_skips_silently_on_its_own(self):
         for name in ("paperdiy_controls_e2e", "paperdiy_orientation_e2e", "sync_session_e2e", "low_battery_sync_e2e",
-                     "web_settings_e2e", "web_layout_e2e"):
+                     "web_settings_e2e", "web_layout_e2e", "ws_upload_e2e"):
             with self.subTest(file=name):
                 text = (Path(__file__).resolve().parent / f"{name}.py").read_text()
                 self.assertIn("skip_unless_built", text)
