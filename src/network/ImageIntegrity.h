@@ -24,10 +24,11 @@ namespace image_integrity {
 constexpr bool REQUIRE_DIGEST = CROSSPOINT_REQUIRE_IMAGE_DIGEST != 0;
 constexpr size_t DIGEST_BYTES = 32;
 
-enum class Verdict { Ok, NoDigest, SizeMismatch, TooLarge, HashMismatch };
+enum class Verdict { Ok, NoDigest, BadDigest, SizeMismatch, TooLarge, HashMismatch };
 
 struct Expectation {
   bool hasDigest = false;
+  bool digestMalformed = false;  // the release lists a digest, but it is not "sha256:<64 hex>"
   uint8_t digest[DIGEST_BYTES] = {};
   size_t size = 0;  // the size the release lists for the asset
 };
@@ -70,6 +71,7 @@ inline Verdict verify(const Expectation& want, size_t received, size_t slotSize,
                       bool requireDigest) {
   if (want.size > slotSize || received > slotSize) return Verdict::TooLarge;
   if (received != want.size) return Verdict::SizeMismatch;
+  if (want.digestMalformed) return Verdict::BadDigest;  // refused even when a digest is not required
   if (!want.hasDigest) return requireDigest ? Verdict::NoDigest : Verdict::Ok;
   return memcmp(want.digest, computed, DIGEST_BYTES) == 0 ? Verdict::Ok : Verdict::HashMismatch;
 }
@@ -80,6 +82,8 @@ inline const char* describe(Verdict verdict) {
       return "ok";
     case Verdict::NoDigest:
       return "the release lists no SHA-256";
+    case Verdict::BadDigest:
+      return "the release's SHA-256 is not valid";
     case Verdict::SizeMismatch:
       return "size differs from the release";
     case Verdict::TooLarge:

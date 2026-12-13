@@ -431,13 +431,6 @@ HalGPIO::WakeupReason HalGPIO::readWakeupReason() const {
 
   const bool usbConnected = isUsbConnected();
 
-  // The USB nap restarts the chip in software after leaving a marker (markUsbNapWake). The marker is used once, so
-  // a later restart for another reason is not mistaken for it. RTC memory keeps its value across the restart.
-  if (resetReason == ESP_RST_SW && usbNapMarker == USB_NAP_MARKER) {
-    usbNapMarker = 0;
-    return WakeupReason::PowerButton;
-  }
-
   if (resetReason == ESP_RST_DEEPSLEEP &&
       (wakeupCause == ESP_SLEEP_WAKEUP_GPIO || wakeupCause == ESP_SLEEP_WAKEUP_EXT1)) {
     return WakeupReason::PowerButton;
@@ -456,8 +449,16 @@ HalGPIO::WakeupReason HalGPIO::readWakeupReason() const {
 }
 
 // Worked out once per boot: the answer cannot change, and reading the marker uses it up.
+// The USB nap restarts the chip in software after leaving a marker (markUsbNapWake). The marker is used once, so a
+// later restart for another reason is not mistaken for it. RTC memory keeps its value across the restart.
+static bool consumeUsbNapMarker() {
+  if (esp_reset_reason() != ESP_RST_SW || usbNapMarker != USB_NAP_MARKER) return false;
+  usbNapMarker = 0;
+  return true;
+}
+
 HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
-  static const WakeupReason reason = readWakeupReason();
+  static const WakeupReason reason = consumeUsbNapMarker() ? WakeupReason::PowerButton : readWakeupReason();
   return reason;
 }
 

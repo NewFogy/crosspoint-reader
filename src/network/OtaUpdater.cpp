@@ -65,6 +65,7 @@ bool imageMatchesRelease(const std::string& listedDigest, size_t listedSize, siz
   image_integrity::Expectation want;
   want.size = listedSize;
   want.hasDigest = image_integrity::parseDigest(listedDigest.c_str(), want.digest);
+  want.digestMalformed = !listedDigest.empty() && !want.hasDigest;
   uint8_t computed[image_integrity::DIGEST_BYTES];
   sha.finish(computed);
   char computedText[65];

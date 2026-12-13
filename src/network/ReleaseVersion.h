@@ -49,6 +49,10 @@ inline bool dot(const char*& cursor) {
 inline bool suffix(const char* cursor, bool* prerelease) {
   if (*cursor == '\0') return true;
   if (cursor[0] == 'r' && cursor[1] == 'c') {
+    // "rc" and then only digits (the tag of a prerelease: 1.2.0rc, 1.2.0rc2).
+    for (const char* digit = cursor + 2; *digit != '\0'; ++digit) {
+      if (*digit < '0' || *digit > '9') return false;
+    }
     *prerelease = true;
     return true;
   }

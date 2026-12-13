@@ -704,3 +704,4 @@ STR_LOW_BATTERY_SYNC_BODY: "Wi-Fi uses a lot of power. Start File Transfer anywa
 STR_LOW_BATTERY_WIFI_BODY: "Wi-Fi uses a lot of power. Connect anyway?"
 STR_USE_YOUR_PHONE: "Use your phone"
 STR_TYPE_ON_PHONE_BODY: "This device has no keyboard. Add the network from your phone. Start the hotspot now?"
+STR_UPDATE_DOES_NOT_MATCH: "The download does not match its release"

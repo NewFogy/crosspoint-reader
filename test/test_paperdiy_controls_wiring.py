@@ -208,13 +208,14 @@ class UsbNapWakeBootsLikeASleepWake(unittest.TestCase):
         self.assertLess(body.index("HalGPIO::markUsbNapWake();"), body.index("esp_restart();"))
 
     def test_only_a_software_restart_with_the_marker_counts(self):
-        body = self.hal.split("HalGPIO::WakeupReason HalGPIO::readWakeupReason()", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn("resetReason == ESP_RST_SW && usbNapMarker == USB_NAP_MARKER", body)
+        body = self.hal.split("static bool consumeUsbNapMarker()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("esp_reset_reason() != ESP_RST_SW || usbNapMarker != USB_NAP_MARKER", body)
         self.assertIn("usbNapMarker = 0;", body)  # used once, so a later restart is not mistaken for it
 
     def test_the_reason_is_worked_out_once_per_boot(self):
         body = self.hal.split("HalGPIO::WakeupReason HalGPIO::getWakeupReason() const", 1)[1].split("\n}\n", 1)[0]
         self.assertIn("static const WakeupReason", body)
+        self.assertIn("consumeUsbNapMarker()", body)
 
 
 class KeyFlashSetting(unittest.TestCase):
@@ -395,6 +396,21 @@ class DeadPanelDoesNotHang(unittest.TestCase):
             self.assertIn("g_panelUsable", line)
 
 
+class UpdateTellsWhyItWasRefused(unittest.TestCase):
+    """A size or hash refusal must not look like a network error."""
+
+    text = read("src/activities/settings/OtaUpdateActivity.cpp")
+
+    def test_the_integrity_error_has_its_own_detail_line(self):
+        helper = self.text.split("static const char* failureDetail(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("case OtaUpdater::INTEGRITY_ERROR:", helper)
+        self.assertIn("STR_UPDATE_DOES_NOT_MATCH", helper)
+        self.assertRegex(read("lib/I18n/translations/english.yaml"), r"(?m)^STR_UPDATE_DOES_NOT_MATCH: ")
+
+    def test_the_failed_screen_uses_the_helper(self):
+        self.assertIn("failedDetail = failureDetail(res);", self.text)
+
+
 class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
     """Guards for glue the host cannot run: both install paths must act on the scanner's verdict."""
 
@@ -430,9 +446,9 @@ class StatusLed(unittest.TestCase):
 
     def test_the_led_goes_out_before_the_power_is_cut(self):
         power = read("lib/hal/HalPowerManager.cpp")
-        block = power.split("FREEINK_DEVICE_PAPERDIY", 2)[-1]
-        led = block.index("setStatusLed(false)")
-        shutdown = block.index("requestShutdown")
+        body = power.split("void HalPowerManager::startDeepSleep(", 1)[1]
+        led = body.index("setStatusLed(false)")
+        shutdown = body.index("requestPm1Shutdown();")
         self.assertLess(led, shutdown)
 
     def test_the_sequencer_is_a_firmware_header(self):

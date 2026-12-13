@@ -174,6 +174,18 @@ void OtaUpdateActivity::render(RenderLock&&) {
   renderer.displayBuffer();
 }
 
+// What to tell the owner under "Update failed"; nothing extra for a plain network or flash error.
+static const char* failureDetail(const OtaUpdater::OtaUpdaterError error) {
+  switch (error) {
+    case OtaUpdater::WRONG_DEVICE_ERROR:
+      return tr(STR_FIRMWARE_WRONG_DEVICE);
+    case OtaUpdater::INTEGRITY_ERROR:
+      return tr(STR_UPDATE_DOES_NOT_MATCH);
+    default:
+      return nullptr;
+  }
+}
+
 void OtaUpdateActivity::runUpdateInstall() {
   // A flat battery must not start a download and flash write. USB power overrides.
   uint16_t battery = 0;
@@ -210,7 +222,7 @@ void OtaUpdateActivity::runUpdateInstall() {
     LOG_DBG("OTA", "Update failed: %d", res);
     {
       RenderLock lock(*this);
-      failedDetail = res == OtaUpdater::WRONG_DEVICE_ERROR ? tr(STR_FIRMWARE_WRONG_DEVICE) : nullptr;
+      failedDetail = failureDetail(res);
       state = FAILED;
     }
     requestUpdate();

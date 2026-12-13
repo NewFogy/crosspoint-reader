@@ -115,9 +115,12 @@ static void waitForPowerButtonRelease() {
 [[noreturn]] static void sleepUntilWakeOnUsb() {
   const auto& keys = BoardConfig::ACTIVE.input;
   usb_wake::Tracker wake;
+  // The sleep hold may still be down when the nap starts, so until the PM1 says otherwise the button counts as held.
+  // A read that fails keeps the last answer: it must not look like a release and arm the wake early.
+  bool power = true;
   while (true) {
-    bool power = false;
-    freeink::paperdiy::readPowerButtonPressed(&power);  // an unreadable PM1 counts as "not pressed"
+    bool read = false;
+    if (freeink::paperdiy::readPowerButtonPressed(&read)) power = read;
     const bool up = digitalRead(keys.up) == LOW;
     const bool down = digitalRead(keys.down) == LOW;
     if (wake.update(millis(), power, up, down) != usb_wake::Reason::None) break;
@@ -127,6 +130,23 @@ static void waitForPowerButtonRelease() {
   }
   HalGPIO::markUsbNapWake();
   esp_restart();
+}
+#endif
+
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
+// Asks the PM1 to cut the power. A write that fails is tried again; one that works is given a second to take effect.
+// If the board is still running afterwards, USB powers it (see sleepUntilWakeOnUsb on the PaperDIY).
+static void requestPm1Shutdown() {
+#if FREEINK_DEVICE_PAPERDIY
+  waitForPowerButtonRelease();
+#endif
+  for (int attempt = 0; attempt < SHUTDOWN_ATTEMPTS; ++attempt) {
+    if (freeink::m5pm1::requestShutdown()) {
+      delay(1000);  // allow the PMIC firmware time to drop power
+      break;
+    }
+    delay(SHUTDOWN_RETRY_MS);
+  }
 }
 #endif
 
@@ -199,18 +219,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   // Its power button is behind the M5PM1 PMIC rather than an ESP GPIO, so
   // normal GPIO deep sleep would have no wake source. Ask the PMIC to shut the
   // device down; a button click then restarts it through a cold boot.
-#if FREEINK_DEVICE_PAPERDIY
-  waitForPowerButtonRelease();
-#endif
-  // A write that fails is tried again, as the vendor demo does every second; one that works is given a second to
-  // cut the power. If the board is still running afterwards, USB powers it (see sleepUntilWakeOnUsb).
-  for (int attempt = 0; attempt < SHUTDOWN_ATTEMPTS; ++attempt) {
-    if (freeink::m5pm1::requestShutdown()) {
-      delay(1000);  // allow the PMIC firmware time to drop power
-      break;
-    }
-    delay(SHUTDOWN_RETRY_MS);
-  }
+  requestPm1Shutdown();
 #endif
 #if FREEINK_DEVICE_PAPERDIY
   sleepUntilWakeOnUsb();
