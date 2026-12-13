@@ -3,6 +3,7 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "network/HotspotCredentials.h"
 
@@ -18,7 +19,7 @@ struct Script {
 
 std::string make(Script script) {
   char out[PASSWORD_LENGTH + 1];
-  generatePassword(script, out);
+  generatePassword(std::move(script), out);
   return out;
 }
 }  // namespace
