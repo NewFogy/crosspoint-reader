@@ -161,6 +161,11 @@ The battery is small, so the radio stays off unless you start a sync.
   image with no board tag; the board tag comes from the build flag
   (`src/network/FirmwareBoardTag.cpp`, tested in `test/firmware_board_tag`). It does not check
   the image's content (a checksum) yet: PLAN.md 2.3.
+- **What the checks protect against.** Downloads use TLS without certificate checks (`setInsecure()`, as in
+  upstream CrossPoint; the owner kept it on purpose, 2026-12-12). So a hostile network could pose as the server.
+  The board tag, the size check and the SHA-256 check catch a wrong board, a damaged or cut-off download and a
+  mixed-up file. They do not stop an attacker who controls the network, because that attacker can serve a fake
+  image with a matching hash. Signed images are a later step if you want them.
 - An install is refused below 20% battery unless USB power is connected
   (`src/network/UpdatePolicy.h`).
 - **Browser flasher** for a first install or recovery: on each release the

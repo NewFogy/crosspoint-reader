@@ -2697,6 +2697,7 @@ void CrossPointWebServer::handleFetch() {
     // The SecureNet transport ships no CA bundle, so peer verification always
     // fails (wolfSSL -188); skip it like HttpDownloader does. Traffic stays
     // TLS-encrypted, just unauthenticated — matching the prior library-lending flow.
+    // No certificate check, on purpose (docs/paperdiy.md, Updates): a hostile network could pose as the server.
     http.setInsecure();
     // Some delivery servers assemble books on the fly and can stall mid-body
     // while packaging; the default 15s no-data timeout truncates those downloads.

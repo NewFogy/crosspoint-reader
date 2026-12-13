@@ -16,6 +16,7 @@ SyncRequest::SyncRequest() {
   buffer = makeUniqueNoThrow<char[]>(BUFFER_SIZE).release();
 #endif
   http = makeUniqueNoThrow<freeink::SecureHttpClient>();
+  // No certificate check, on purpose (docs/paperdiy.md, Updates): a hostile network could pose as the server.
   if (http) http->setInsecure();
 }
 

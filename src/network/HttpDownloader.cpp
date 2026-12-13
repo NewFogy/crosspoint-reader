@@ -26,6 +26,7 @@ constexpr size_t MAX_RESPONSE_BYTES = 4096;
 
 void applyCommonClientSetup(freeink::SecureHttpClient& http) {
   http.setTimeout(HTTP_TIMEOUT_MS);
+  // No certificate check, on purpose (docs/paperdiy.md, Updates): a hostile network could pose as the server.
   http.setInsecure();
   // setUserAgent replaces SecureHttpClient's built-in UA; addHeader would
   // append a second User-Agent header, which strict servers reject (aiohttp
