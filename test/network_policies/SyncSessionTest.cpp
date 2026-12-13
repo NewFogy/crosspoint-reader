@@ -42,11 +42,11 @@ TEST(SyncSession, AnOlderReportDoesNotShortenTheSession) {
   EXPECT_EQ(session.remainingMs(100000), LIMIT);
 }
 
-TEST(SyncSession, NeverExpiresWhileATransferRuns) {
+TEST(SyncSession, DoesNotExpireWhileATransferRunsWithinTheBusyCap) {
   SyncSession session;
   session.start(0);
   session.setBusy(true, 1000);
-  EXPECT_FALSE(session.expired(10 * LIMIT));
+  EXPECT_FALSE(session.expired(5 * LIMIT));  // 25 minutes: far past the idle limit, inside the cap
   EXPECT_TRUE(session.busy());
 }
 

@@ -14,6 +14,10 @@
 class SyncSession {
  public:
   static constexpr uint32_t DEFAULT_IDLE_LIMIT_MS = CROSSPOINT_SYNC_IDLE_MS;
+  // A transfer keeps the session alive, but never for longer than this from when it started, so a
+  // client that trickles data cannot hold the radio on for ever. Source: our choice (30 minutes is
+  // far longer than an e-book takes over Wi-Fi); the idle limit of 0 still means no limit at all.
+  static constexpr uint32_t BUSY_LIMIT_MS = 30UL * 60UL * 1000UL;
 
   explicit constexpr SyncSession(uint32_t idleLimitMs = DEFAULT_IDLE_LIMIT_MS) : idleLimitMs_(idleLimitMs) {}
 
@@ -34,20 +38,27 @@ class SyncSession {
   void setBusy(bool busy, uint32_t nowMs) {
     if (!started_) return;
     if (busy_ && !busy) lastActivityMs_ = nowMs;
+    if (!busy_ && busy) busySinceMs_ = nowMs;
     busy_ = busy;
   }
 
   bool busy() const { return busy_; }
 
   bool expired(uint32_t nowMs) const {
-    if (!started_ || busy_ || idleLimitMs_ == 0) return false;
+    if (!started_ || idleLimitMs_ == 0) return false;
+    if (busy_) return static_cast<uint32_t>(nowMs - busySinceMs_) >= BUSY_LIMIT_MS;
     return static_cast<uint32_t>(nowMs - lastActivityMs_) >= idleLimitMs_;
   }
 
-  // Milliseconds left before the session ends. The full limit while busy, 0 once expired.
+  // Milliseconds left before the session ends. The full limit while busy (or what is left of the busy
+  // cap, if that is less), 0 once expired.
   uint32_t remainingMs(uint32_t nowMs) const {
     if (!started_ || idleLimitMs_ == 0) return idleLimitMs_;
-    if (busy_) return idleLimitMs_;
+    if (busy_) {
+      const uint32_t busyFor = static_cast<uint32_t>(nowMs - busySinceMs_);
+      const uint32_t capLeft = busyFor >= BUSY_LIMIT_MS ? 0 : BUSY_LIMIT_MS - busyFor;
+      return capLeft < idleLimitMs_ ? capLeft : idleLimitMs_;
+    }
     const uint32_t idle = static_cast<uint32_t>(nowMs - lastActivityMs_);
     return idle >= idleLimitMs_ ? 0 : idleLimitMs_ - idle;
   }
@@ -57,6 +68,7 @@ class SyncSession {
  private:
   uint32_t idleLimitMs_;
   uint32_t lastActivityMs_ = 0;
+  uint32_t busySinceMs_ = 0;
   bool started_ = false;
   bool busy_ = false;
 };
