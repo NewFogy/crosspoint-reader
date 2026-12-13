@@ -95,6 +95,19 @@ because the button locks and sleeps. Holding both side keys for about 0.65 s sti
 as a power hold, kept from the first version as a spare sleep route; it is hidden while
 locked. The screenshot shortcut (power and the bottom key together) is not available.
 
+Who puts the device to sleep, and what holds it back:
+
+| What | After | Blocked by | Cap on the block |
+|---|---|---|---|
+| Power button hold | 3 s | nothing (a hold always sleeps) | none |
+| Lock timer (device locked) | 3 min | a running File Transfer, update, or other screen that asks to stay awake | the 3 minutes count from its end, at most 15 min from the lock |
+| Idle timer (device unlocked, no key) | 15 min by default (a setting) | File Transfer running, an update or download, the Wi-Fi list while it scans or connects, a book sync | a File Transfer session ends by itself after 5 min with no request, and after 30 min even if a transfer is still running |
+| Both side keys held 0.65 s | at once | the lock (the combination is hidden while locked) | none (kept from the first version as a spare route) |
+
+The upstream power-button short-press and double-click code in `src/main.cpp` never sees the PaperDIY power
+button: the input layer hides it and turns it into a lock click or a hold (`HalGPIO::wasPowerClicked`). Those upstream
+branches stay for the other boards.
+
 Status LED (one red LED, on or off only):
 
 - one flash for each accepted key press, and a short tick when a hold mark is crossed;
