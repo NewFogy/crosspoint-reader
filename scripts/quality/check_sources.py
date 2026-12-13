@@ -19,7 +19,10 @@ from pathlib import Path
 DEFAULT_FILES = (
     "freeink-sdk/libs/hardware/BoardConfig/include/M5Pm1.h",
     "freeink-sdk/libs/hardware/BoardConfig/include/PaperDiyBoard.h",
+    "freeink-sdk/libs/hardware/BoardConfig/include/KeyDebounce.h",
     "freeink-sdk/libs/hardware/BoardConfig/include/PowerButtonTracker.h",
+    "freeink-sdk/libs/hardware/BoardPaperDIY/include/BoardPaperDIY.h",
+    "freeink-sdk/libs/display/FreeInkDisplay/include/PanelRotation.h",
     "freeink-sdk/libs/hardware/BoardPaperDIY/include/BoardPaperDIYPins.h",
     "src/util/ControlTimings.h",
     "src/util/LedSequencer.h",

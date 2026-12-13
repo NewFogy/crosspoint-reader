@@ -43,7 +43,7 @@ notes can be closed. Until an item has a result here, treat the behavior it cove
 17. Update end to end: install a published release from the Updates screen, then try an image with no board tag and an image for another board. Both must be refused.
 18. Browser flasher: run the `Flasher site` workflow, open the page in Chrome, and recover a board with it.
 19. Flash space: after the build, check the app slot size against the partition table (the spec says 81% used, about 1.2 MB left).
-20. Registers: once the diagnostic mode exists (PLAN.md 5.4), dump the PM1 registers the firmware uses and paste the values in the SDK notes.
+20. Registers: copy the `[PM1] ...` serial line printed once after boot (registers 0x04, 0x05, 0x06, 0x12, 0x48 to 0x4A) into the facts table in the SDK notes, and the `[PWR] power button released after N ms` lines for a click, a 3 s hold and a long hold past the chip's download hold.
 21. Rollback: install an update whose first boot is made to crash (for example a test build that calls `abort()` at the start of `setup()`). The device must come back on the old firmware after the next reset, and a good update must stay.
 
 ## Controls
