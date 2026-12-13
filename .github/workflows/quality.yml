@@ -74,6 +74,9 @@ jobs:
       - name: Run guard tests
         run: python3 -m unittest discover -s test/quality_guards -p 'test_*.py' -v
 
+      - name: The SDK's quality scripts are copies of ours
+        run: python3 scripts/quality/sync_quality_tools.py --check --sdk freeink-sdk
+
       - name: Hardware constants name their sources
         run: python3 scripts/quality/check_sources.py
 
