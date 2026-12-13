@@ -241,6 +241,11 @@ route on the device for other text, such as a new OPDS server name or a search: 
 
 ## Desktop simulator and screenshot tests
 
+CI checks out the simulator at one exact commit (`ref:` in `.github/workflows/quality.yml`), and every GitHub
+Action is pinned to a commit hash with its release tag in a comment (`test/test_workflow_pins.py`). A tag can be
+moved by its owner; a hash cannot. After you change the simulator, push it, then put its new commit in that
+`ref:`. To update an Action, look up the commit of its new tag and change the hash and the comment together.
+
 The firmware runs on a desktop in an SDL window, so layout, fonts, menus and book
 pages can be checked without the device. It does not model e-paper refresh,
 waveforms, ghosting, the PM1 power chip or Wi-Fi; those need the hardware.
