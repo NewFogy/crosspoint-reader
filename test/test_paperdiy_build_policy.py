@@ -20,6 +20,7 @@ NO_BACKGROUND_FLAG = "-DCROSSPOINT_NO_BACKGROUND_NETWORK=1"
 REQUIRE_TAG_FLAG = "-DCROSSPOINT_REQUIRE_BOARD_TAG=1"
 AVOID_RESTART_FLAG = "-DCROSSPOINT_AVOID_HEAP_RESTART=1"
 LEAVE_SCREEN_FLAG = "-DCROSSPOINT_SLEEP_LEAVES_SCREEN=1"
+REQUIRE_DIGEST_FLAG = "-DCROSSPOINT_REQUIRE_IMAGE_DIGEST=1"
 REFERENCE = re.compile(r"\$\{([^.}]+(?:\.[^.}]+)?)\.([^}]+)\}")
 
 
@@ -90,6 +91,11 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertIn(LEAVE_SCREEN_FLAG, flags(self.parser, env))
 
+    def test_every_paperdiy_env_refuses_an_image_without_a_published_hash(self):
+        for env in PAPERDIY_ENVS:
+            with self.subTest(env=env):
+                self.assertIn(REQUIRE_DIGEST_FLAG, flags(self.parser, env))
+
     def test_every_paperdiy_env_selects_the_paperdiy_device(self):
         for env in PAPERDIY_ENVS:
             with self.subTest(env=env):
@@ -111,6 +117,7 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
                 self.assertNotIn("CROSSPOINT_REQUIRE_BOARD_TAG", joined)
                 self.assertNotIn("CROSSPOINT_AVOID_HEAP_RESTART", joined)
                 self.assertNotIn("CROSSPOINT_SLEEP_LEAVES_SCREEN", joined)
+                self.assertNotIn("CROSSPOINT_REQUIRE_IMAGE_DIGEST", joined)
 
 
 class ResolverTest(unittest.TestCase):
