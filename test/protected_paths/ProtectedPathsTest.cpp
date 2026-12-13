@@ -33,6 +33,16 @@ TEST(ProtectedPaths, NamesSdFatWouldTrimOrAliasStillMatch) {
   EXPECT_FALSE(isSensitivePath("/Books/a~b.epub"));
 }
 
+// The OPDS sign-in tokens and the book (LCP) passphrases are credentials too: they are written by
+// OpdsTokenStore and LcpPassphraseStore and must stay on the device like the other stores.
+TEST(ProtectedPaths, TheTokenAndPassphraseStoresAreProtectedToo) {
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/opds_tokens.json"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/lcp_passphrases.json"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/OPDS_TOKENS.JSON"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/lcp_passphrases.json.tmp"));
+  EXPECT_FALSE(isPluginPath("/.crosspoint/opds_tokens.json"));
+}
+
 TEST(ProtectedPaths, EverythingElseStaysReachable) {
   EXPECT_FALSE(isSensitivePath("/.crosspoint/settings.json"));
   EXPECT_FALSE(isSensitivePath("/.crosspoint/library.idx"));
