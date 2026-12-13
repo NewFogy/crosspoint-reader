@@ -479,5 +479,15 @@ class RadioStaysOffUntilTheBatteryQuestionIsAnswered(unittest.TestCase):
                 self.assertNotIn("WiFi.begin(", before)
 
 
+class SessionActivityStartsAtTheSessionStart(unittest.TestCase):
+    """SyncSession compares times with a wrap-safe signed difference. A last-activity time of 0 that never gets
+    set looks newer than a session started after 2^31 ms of uptime, and would end that session at once."""
+
+    def test_the_server_marks_activity_when_it_starts(self):
+        text = read("src/network/CrossPointWebServer.cpp")
+        body = text.split("void CrossPointWebServer::begin(GfxRenderer& renderer) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("noteActivity();", body.split("server->begin();", 1)[0])
+
+
 if __name__ == "__main__":
     unittest.main()
