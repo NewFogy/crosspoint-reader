@@ -1446,19 +1446,21 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
 unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
   // The setting is hidden on these boards, so a stale stored value must not act.
   if (BoardConfig::hasTouch()) return 0;
+  reader_timings::LongPressKind kind = reader_timings::LongPressKind::Disabled;
   switch (SETTINGS.longPressMenuFunction) {
     case CrossPointSettings::LP_MENU_BOOKMARK:
     case CrossPointSettings::LP_MENU_DICTIONARY:
     case CrossPointSettings::LP_MENU_CREATE_CLIPPING:
     case CrossPointSettings::LP_MENU_FOOTNOTES:
-      return ReaderUtils::BOOKMARK_HOLD_MS;
+      kind = reader_timings::LongPressKind::InPlace;
+      break;
     case CrossPointSettings::LP_MENU_KOSYNC:
-      return KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
-    case CrossPointSettings::LP_MENU_READER_MENU:
-    case CrossPointSettings::LP_MENU_DISABLED:
+      kind = reader_timings::LongPressKind::Sync;
+      break;
     default:
-      return 0;
+      break;
   }
+  return reader_timings::longPressThresholdMs(kind, KOREADER_STORE.hasCredentials(), BoardConfig::isPaperDiy());
 }
 
 bool EpubReaderActivity::launchKOReaderSync() {

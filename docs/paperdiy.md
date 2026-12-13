@@ -85,7 +85,7 @@ Side keys (the top key is the one nearer the power button):
 | Key | Tap | Hold (about 0.65 s) | Long hold (about 1.65 s) |
 |---|---|---|---|
 | Top | up, left, previous page | back | main menu |
-| Bottom | down, right, next page | select (in a book: the reader menu) | the screen's long-press action. In a book it fires at about 1.05 s today (0.65 s plus the reader's 0.4 s hold), not 1.65 s. Planned fix: PLAN.md 4.3. |
+| Bottom | down, right, next page | select (in a book: the reader menu) | the screen's long-press action (in a book too: it waits the full 1.0 s after the 0.65 s hold, `src/activities/reader/ReaderTimings.h`) |
 
 An action fires when the key is released, and how long it was held picks which one.
 Waking from sleep is always unlocked.
