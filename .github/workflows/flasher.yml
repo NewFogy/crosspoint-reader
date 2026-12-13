@@ -3,14 +3,31 @@ name: Flasher site
 # On each release: build the PaperDIY image, attach the full factory image to the
 # release, and publish the browser flasher (scripts/flasher/build_site.py) to GitHub
 # Pages. Pages must be enabled for the repository with "GitHub Actions" as its source.
+#
+# A run started by hand builds and checks everything and keeps the site as an artifact. It
+# publishes nothing unless dry_run is turned off.
+#
+# One-time setting: a release run uses the tag as its ref, and the github-pages environment
+# only accepts the default branch unless a tag rule is added (Settings > Environments >
+# github-pages > Deployment branches and tags). Without it the deploy job is refused; start
+# the workflow by hand from the default branch with dry_run off instead.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, for example 1.0.0 or v1.0.0rc
+        required: true
+        type: string
+      dry_run:
+        description: Build and check only. Publish nothing.
+        required: true
+        default: true
+        type: boolean
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: flasher-pages
@@ -20,13 +37,23 @@ jobs:
   build:
     name: Build the factory image and the site
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
-      PIO_ENV: ${{ github.event.release.prerelease && 'paperdiy-gh_release_rc' || 'paperdiy-gh_release' }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      # A prerelease is published as <version>rc (release.yml), so the tag name decides.
+      PIO_ENV: ${{ contains(github.event.release.tag_name || inputs.tag, 'rc') && 'paperdiy-gh_release_rc' || 'paperdiy-gh_release' }}
     steps:
+      - name: Check the tag is a version
+        run: |
+          echo "$RELEASE_TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]*)?$' || {
+            echo "Not a release version: $RELEASE_TAG" >&2
+            exit 1
+          }
+
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ env.RELEASE_TAG }}
           submodules: recursive
 
       - uses: actions/setup-python@v6
@@ -36,7 +63,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          version: "latest"
+          version: "0.13.15"
           enable-cache: false
 
       - name: Install PlatformIO Core
@@ -57,10 +84,11 @@ jobs:
             --factory-bin ".pio/build/${PIO_ENV}/firmware.factory.bin" \
             --out site
 
-      - name: Attach the factory image to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" site/crosspoint-*-paperdiy.factory.bin site/sha256sums.txt --clobber
+      - name: Keep the site for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: flasher-site
+          path: site
 
       - uses: actions/configure-pages@v5
 
@@ -68,10 +96,37 @@ jobs:
         with:
           path: site
 
+  attach:
+    name: Attach the factory image to the release
+    needs: build
+    if: github.event_name == 'release' || !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: flasher-site
+          path: site
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" site/crosspoint-*-paperdiy.factory.bin site/sha256sums.txt --clobber
+
   deploy:
     name: Publish the flasher page
     needs: build
+    # A prerelease is attached to its release but never replaces the public page.
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && !inputs.dry_run && !contains(inputs.tag, 'rc'))
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
