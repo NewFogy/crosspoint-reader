@@ -151,6 +151,9 @@ class SyncSessionIdleTest(unittest.TestCase):
         # The PaperDIY never restarts itself: the session ends in place and Home comes back.
         self.assertIsNotNone(self.sim.wait_for("Wi-Fi session ended without a restart", 5), "radio was not shut down")
         self.assertIsNone(self.sim.stamp_of("Silent restart"), "the device restarted")
+        text = self.sim.text()
+        self.assertNotIn("[SIM] RESTART requested", text, "the device asked for a restart")
+        self.assertIn("[SIM] WIFI mode off", text, "the radio was never switched off")
         # Home must come back AFTER the session ended (Home was also entered at boot).
         ended = self.sim.stamp_of("ending the sync session")
         deadline = time.monotonic() + 5

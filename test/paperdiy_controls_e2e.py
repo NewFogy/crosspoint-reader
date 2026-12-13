@@ -54,7 +54,17 @@ def run(script, settle_s, extra_env=None, folder=None):
         except subprocess.TimeoutExpired:
             process.kill()
             output, _ = process.communicate()
-        return output
+        return checked_run(process, output)
+
+
+def checked_run(process, output):
+    """A test that expects nothing to happen (a lock that holds, no restart) would also pass if the simulator
+    never started or crashed, so a run only counts when the firmware booted to Home and was not killed."""
+    if process.returncode is None or process.returncode < 0:
+        raise AssertionError(f"the simulator did not end cleanly (status {process.returncode}):\n{output[-2000:]}")
+    if "Entering activity: Home" not in output:
+        raise AssertionError("the firmware never reached Home:\n" + output[-2000:])
+    return output
 
 
 def entered(output, activity):
@@ -149,12 +159,15 @@ class PaperDiyControlsE2E(unittest.TestCase):
 
         unlocked = run(to_hotspot + "0:WAIT:ending the sync session;" + keys_after, 40, env)
         self.assertNotIn("Silent restart", unlocked, unlocked[-1500:])
+        self.assertNotIn("[SIM] RESTART requested", unlocked)
         self.assertIn("Wi-Fi session ended without a restart", unlocked)
+        self.assertIn("[SIM] WIFI mode off", unlocked)  # the radio really went off, not only the log line
         # Control: with the keys free, three steps down and Select open the Library.
         self.assertEqual(activities_after_the_session(unlocked), ["Home", "Library"], unlocked[-1500:])
 
         locked = run(to_hotspot + "500:P:80;0:WAIT:ending the sync session;" + keys_after, 40, env)
         self.assertNotIn("Silent restart", locked, locked[-1500:])
+        self.assertNotIn("[SIM] RESTART requested", locked)
         # Still locked after the session: the same keys open nothing, and the 4 s lock timer sleeps it.
         self.assertEqual(activities_after_the_session(locked), ["Home", "LeaveScreenSleep"], locked[-1500:])
         self.assertTrue(slept(locked), locked[-1500:])

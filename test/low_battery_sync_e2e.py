@@ -50,7 +50,17 @@ def run(script, battery=None, usb=True, timeout=60):
         except subprocess.TimeoutExpired:
             process.kill()
             output, _ = process.communicate()
-        return output
+        return checked_run(process, output)
+
+
+def checked_run(process, output):
+    """A test that expects nothing to happen (a lock that holds, no restart) would also pass if the simulator
+    never started or crashed, so a run only counts when the firmware booted to Home and was not killed."""
+    if process.returncode is None or process.returncode < 0:
+        raise AssertionError(f"the simulator did not end cleanly (status {process.returncode}):\n{output[-2000:]}")
+    if "Entering activity: Home" not in output:
+        raise AssertionError("the firmware never reached Home:\n" + output[-2000:])
+    return output
 
 
 def entered(output, activity):
