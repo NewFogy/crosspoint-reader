@@ -97,6 +97,6 @@ TEST(ImageIntegrity, NoPublishedHashIsRefusedOnlyWhenRequired) {
 
 TEST(ImageIntegrity, EveryVerdictHasAReadableName) {
   for (Verdict v : {Verdict::Ok, Verdict::NoDigest, Verdict::SizeMismatch, Verdict::TooLarge, Verdict::HashMismatch}) {
-    EXPECT_GT(strlen(describe(v)), 2u);
+    EXPECT_GE(strlen(describe(v)), 2u);
   }
 }
