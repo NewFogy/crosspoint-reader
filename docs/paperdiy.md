@@ -44,6 +44,7 @@ notes can be closed. Until an item has a result here, treat the behavior it cove
 18. Browser flasher: run the `Flasher site` workflow, open the page in Chrome, and recover a board with it.
 19. Flash space: after the build, check the app slot size against the partition table (the spec says 81% used, about 1.2 MB left).
 20. Registers: once the diagnostic mode exists (PLAN.md 5.4), dump the PM1 registers the firmware uses and paste the values in the SDK notes.
+21. Rollback: install an update whose first boot is made to crash (for example a test build that calls `abort()` at the start of `setup()`). The device must come back on the old firmware after the next reset, and a good update must stay.
 
 ## Controls
 
@@ -170,6 +171,12 @@ The battery is small, so the radio stays off unless you start a sync.
   The board tag, the size check and the SHA-256 check catch a wrong board, a damaged or cut-off download and a
   mixed-up file. They do not stop an attacker who controls the network, because that attacker can serve a fake
   image with a matching hash. Signed images are a later step if you want them.
+- **Rollback.** The ESP32-S3 Arduino core is built with the bootloader's app rollback on
+  (`framework-arduinoespressif32-libs/esp32s3/sdkconfig`, `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`), but
+  the core marks a new image good at the very start of boot. The PaperDIY builds delay that mark until the
+  end of `setup()` (`src/util/BootConfirm.h`, `src/main.cpp`), so an image that crashes before it shows its
+  first screen goes back to the old one at the next reset. A crash after that point is not caught. That the
+  bootloader on the board really reverts is UNSOURCED until the first flash (checklist item 21).
 - An install is refused below 20% battery unless USB power is connected
   (`src/network/UpdatePolicy.h`).
 - **Browser flasher** for a first install or recovery: on each release the
