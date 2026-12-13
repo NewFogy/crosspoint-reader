@@ -17,6 +17,7 @@ CALL = re.compile(
     r"WiFi\.begin\(|WiFi\.mode\(WIFI_(?:STA|AP)|WiFi\.softAP\(|WiFi\.reconnect\(|WiFi\.scanNetworks\(|"
     r"esp_wifi_start\(|esp_wifi_init\("
 )
+WIFI_ON = re.compile(r"WiFi\.begin\(|WiFi\.mode\(")
 
 # file -> why it may turn the radio on (each is reachable only from a screen the owner opened, unless it says otherwise)
 ALLOWED = {
@@ -95,6 +96,38 @@ class WebServerStaysSameOrigin(unittest.TestCase):
         body = self.server.split("void CrossPointWebServer::handleNotFound() const {", 1)[1].split("\n}\n", 1)[0]
         options = body.index("HTTP_OPTIONS")
         self.assertIn("cors_policy::allowCrossOrigin()", body[max(0, options - 80) : options + 80])
+
+
+class BluetoothStaysUnderTheOwnersControl(unittest.TestCase):
+    """The Bluetooth page turner is an owner feature, off until the owner turns it on (docs/paperdiy.md)."""
+
+    def test_only_the_page_turner_module_starts_the_bluetooth_radio(self):
+        # The SDK's BleKeyboardHost is the one thing that brings the stack up; the module is its only user.
+        users = set()
+        for folder in ("src", "lib"):
+            for path in (ROOT / folder).rglob("*"):
+                if path.suffix not in (".cpp", ".h") or "test" in path.parts:
+                    continue
+                if re.search(r"BleKeyboardHost::getInstance|NimBLEDevice::init|nimble_port_init", path.read_text(errors="replace")):
+                    users.add(path.relative_to(ROOT).as_posix())
+        self.assertEqual(users, {"lib/BlePageTurner/src/SdkRadio.cpp"})
+
+    def test_the_page_turner_is_off_in_a_fresh_settings_file(self):
+        header = (ROOT / "lib/BlePageTurner/include/BlePageTurner.h").read_text(encoding="utf-8")
+        config = header.split("struct Config {", 1)[1].split("};", 1)[0]
+        self.assertIn("uint8_t enabled = 0;", config)
+
+    def test_sleep_stops_the_radio_before_anything_else_in_the_sleep_path(self):
+        main = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
+        body = main.split("bleturner::beforeSleep(", 1)
+        self.assertEqual(len(body), 2, "beforeSleep must be called once in main.cpp")
+        before, after = body
+        self.assertNotRegex(before.rsplit("deepSleepInProgress = true;", 1)[-1], WIFI_ON)
+        self.assertIn("deliverSleepPluginEvents(bluetoothStopped)", after)
+
+    def test_the_owner_guide_says_it_is_off_until_turned_on(self):
+        docs = (ROOT / "docs/paperdiy.md").read_text(encoding="utf-8")
+        self.assertRegex(docs, r"(?s)Bluetooth page turner.{0,200}off until")
 
 
 if __name__ == "__main__":
