@@ -90,8 +90,6 @@ jobs:
           name: flasher-site
           path: site
 
-      - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -121,7 +119,8 @@ jobs:
     needs: build
     # A prerelease is attached to its release but never replaces the public page.
     if: >-
-      (github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'release' && !github.event.release.prerelease &&
+       !contains(github.event.release.tag_name, 'rc')) ||
       (github.event_name == 'workflow_dispatch' && !inputs.dry_run && !contains(inputs.tag, 'rc'))
     runs-on: ubuntu-latest
     permissions:

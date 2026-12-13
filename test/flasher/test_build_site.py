@@ -280,6 +280,17 @@ class WorkflowTest(unittest.TestCase):
     def test_the_site_is_kept_as_an_artifact_for_inspection(self):
         self.assertIn("actions/upload-artifact@", self.text)
 
+    def test_the_read_only_build_job_does_not_call_the_pages_api(self):
+        # configure-pages talks to the Pages API, which a contents:read job may not do; the site is only packed here.
+        build_steps = self.workflow()["jobs"]["build"]["steps"]
+        used = [step.get("uses", "") for step in build_steps]
+        self.assertFalse(any(u.startswith("actions/configure-pages") for u in used))
+
+    def test_a_release_tagged_as_a_candidate_never_reaches_the_public_page(self):
+        # The environment (the rc build) is chosen from the tag name, so the page decision must use the same fact.
+        deploy_if = self.workflow()["jobs"]["deploy"]["if"]
+        self.assertIn("contains(github.event.release.tag_name, 'rc')", deploy_if)
+
     def test_the_installer_tool_is_pinned(self):
         self.assertNotIn('version: "latest"', self.text)
         self.assertRegex(self.text, r'version: "\d+\.\d+\.\d+"')
