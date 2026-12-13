@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include <algorithm>
 #include <string>
 
 // Credential stores no web request (file manager, plugin endpoints) or plugin
@@ -59,11 +60,9 @@ inline bool isSensitivePath(const char* path) {
     }
     seg += len;
   }
-  for (const char* file : SENSITIVE_FILES) {
-    // FAT names are case-insensitive.
-    if (strncasecmp(canon.c_str(), file, strlen(file)) == 0) return true;
-  }
-  return false;
+  // FAT names are case-insensitive.
+  return std::ranges::any_of(SENSITIVE_FILES,
+                             [&](const char* file) { return strncasecmp(canon.c_str(), file, strlen(file)) == 0; });
 }
 
 // A plugin-supplied path (web request or device.json): absolute, no parent
