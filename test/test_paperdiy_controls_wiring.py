@@ -153,6 +153,32 @@ class UsbPoweredSleep(unittest.TestCase):
         self.assertNotIn("sleepUntilEitherKey", self.text)
 
 
+class PhoneInsteadOfKeyboard(unittest.TestCase):
+    """The on-screen keyboard needs Left and Right keys. Without them the Wi-Fi screen must send the owner
+    to the device web page on their phone instead of opening a keyboard that cannot be used."""
+
+    text = read("src/activities/network/WifiSelectionActivity.cpp")
+
+    def body(self, name):
+        return self.text.split(f"void WifiSelectionActivity::{name}() {{", 1)[1].split("\n}\n", 1)[0]
+
+    def test_the_password_prompt_checks_whether_the_device_can_type(self):
+        body = self.body("promptPasswordEntry")
+        self.assertIn("text_entry::canTypeOnDevice(", body)
+        self.assertLess(body.index("canTypeOnDevice"), body.index("KeyboardEntryActivity"))
+
+    def test_the_hidden_network_prompt_checks_too(self):
+        body = self.body("promptHiddenSsid")
+        self.assertIn("text_entry::canTypeOnDevice(", body)
+        self.assertLess(body.index("canTypeOnDevice"), body.index("KeyboardEntryActivity"))
+
+    def test_the_phone_route_starts_the_hotspot_and_has_its_strings(self):
+        self.assertIn("goToFileTransfer()", self.text)
+        yaml = read("lib/I18n/translations/english.yaml")
+        for key in ("STR_USE_YOUR_PHONE", "STR_TYPE_ON_PHONE_BODY"):
+            self.assertRegex(yaml, rf"(?m)^{key}: ")
+
+
 class KeyFlashSetting(unittest.TestCase):
     """The owner can turn the LED flash for an accepted key off (SPEC-draft.md R6, LED)."""
 

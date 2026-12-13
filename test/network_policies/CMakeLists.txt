@@ -47,3 +47,5 @@ add_policy_test(BootConfirmDeferredTest BootConfirmTest.cpp
   DEFINES CROSSPOINT_CONFIRM_BOOT_LATE=1 EXPECT_DEFERS=1)
 
 add_policy_test(HotspotCredentialsTest HotspotCredentialsTest.cpp)
+
+add_policy_test(TextEntryCapabilityTest TextEntryCapabilityTest.cpp)
