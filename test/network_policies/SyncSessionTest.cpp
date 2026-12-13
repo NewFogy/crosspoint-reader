@@ -109,3 +109,57 @@ TEST(SyncSession, CallsBeforeStartDoNothing) {
   EXPECT_FALSE(session.busy());
   EXPECT_FALSE(session.expired(10 * LIMIT));
 }
+
+// A transfer keeps the session alive, but not for ever: a client that trickles data would hold the
+// radio on. The cap counts from when the transfer started.
+TEST(SyncSession, ABusyPeriodHasAnAbsoluteCap) {
+  EXPECT_EQ(SyncSession::BUSY_LIMIT_MS, 30UL * 60UL * 1000UL);
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 1000);
+  EXPECT_FALSE(session.expired(1000 + SyncSession::BUSY_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(1000 + SyncSession::BUSY_LIMIT_MS));
+}
+
+TEST(SyncSession, TheCapRestartsWithEachNewBusyPeriod) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 0);
+  session.setBusy(false, 10 * 60 * 1000UL);
+  session.setBusy(true, 20 * 60 * 1000UL);
+  EXPECT_FALSE(session.expired(20 * 60 * 1000UL + SyncSession::BUSY_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(20 * 60 * 1000UL + SyncSession::BUSY_LIMIT_MS));
+}
+
+TEST(SyncSession, MarkingBusyTwiceDoesNotRestartTheCap) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 100);
+  session.setBusy(true, 5 * 60 * 1000UL);  // the next chunk says "busy" again
+  EXPECT_TRUE(session.expired(100 + SyncSession::BUSY_LIMIT_MS));
+}
+
+TEST(SyncSession, TheCapIsWrapSafe) {
+  SyncSession session;
+  const uint32_t nearWrap = UINT32_MAX - 1000;
+  session.start(nearWrap);
+  session.setBusy(true, nearWrap);
+  EXPECT_FALSE(session.expired(nearWrap + SyncSession::BUSY_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(nearWrap + SyncSession::BUSY_LIMIT_MS));
+}
+
+TEST(SyncSession, NoCapWhenTheIdleLimitIsOff) {
+  // A build that turns the timeout off (0) keeps meaning "never end by itself".
+  SyncSession session(0);
+  session.start(0);
+  session.setBusy(true, 0);
+  EXPECT_FALSE(session.expired(10 * SyncSession::BUSY_LIMIT_MS));
+}
+
+TEST(SyncSession, TheLimitLeftFollowsTheCap) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 0);
+  EXPECT_EQ(session.remainingMs(SyncSession::BUSY_LIMIT_MS - 5000), 5000u);
+  EXPECT_EQ(session.remainingMs(SyncSession::BUSY_LIMIT_MS), 0u);
+}
