@@ -463,5 +463,21 @@ class StatusLed(unittest.TestCase):
         self.assertNotIn("InputManager/include", read("platformio.simulator.ini"))
 
 
+class RadioStaysOffUntilTheBatteryQuestionIsAnswered(unittest.TestCase):
+    """startWifiSelectionForResult asks first when the battery is low. Nothing may turn the radio on before it."""
+
+    def test_update_and_font_screens_do_not_start_wifi_before_the_selection(self):
+        for path, enter in (
+            ("src/activities/settings/OtaUpdateActivity.cpp", "void OtaUpdateActivity::onEnter()"),
+            ("src/activities/settings/FontDownloadActivity.cpp", "void FontDownloadActivity::onEnter()"),
+        ):
+            with self.subTest(path=path):
+                body = read(path).split(enter, 1)[1].split("\n}\n", 1)[0]
+                self.assertIn("startWifiSelectionForResult(", body)
+                before = body.split("startWifiSelectionForResult(", 1)[0]
+                self.assertNotIn("WiFi.mode(", before)
+                self.assertNotIn("WiFi.begin(", before)
+
+
 if __name__ == "__main__":
     unittest.main()
