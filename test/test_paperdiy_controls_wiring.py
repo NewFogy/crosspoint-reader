@@ -179,6 +179,21 @@ class PhoneInsteadOfKeyboard(unittest.TestCase):
             self.assertRegex(yaml, rf"(?m)^{key}: ")
 
 
+class WifiListDoesNotBlockSleepForEver(unittest.TestCase):
+    """The Wi-Fi list used to stop auto-sleep in every state, so a device left on it kept its radio on until the
+    battery died. Only real work (scanning, connecting) may block sleep."""
+
+    header = read("src/activities/network/WifiSelectionActivity.h")
+
+    def test_it_blocks_sleep_only_while_working(self):
+        rule = re.search(r"bool preventAutoSleep\(\) override \{(.*?)\}", self.header, re.DOTALL).group(1)
+        self.assertNotRegex(rule.strip(), r"^return true;$")
+        for busy in ("SCANNING", "AUTO_CONNECTING", "CONNECTING"):
+            self.assertIn(f"WifiSelectionState::{busy}", rule)
+        for idle in ("NETWORK_LIST", "PASSWORD_ENTRY", "CONNECTED", "CONNECTION_FAILED"):
+            self.assertNotIn(idle, rule)
+
+
 class KeyFlashSetting(unittest.TestCase):
     """The owner can turn the LED flash for an accepted key off (SPEC-draft.md R6, LED)."""
 
