@@ -64,3 +64,29 @@ TEST(UsbWake, ThePollIsFastEnoughForAHalfSecondWake) {
   // A click is at least one poll long; the device must see it well inside 0.5 s.
   EXPECT_LE(usb_wake::POLL_MS, 100u);
 }
+
+// On the device millis() is large when the nap starts. The release wait must count from the first sample, not from 0.
+TEST(UsbWake, TheReleaseWaitCountsFromTheFirstSampleNotFromZero) {
+  constexpr unsigned long START = 7UL * 24UL * 3600UL * 1000UL;  // the device has been up a week
+  Tracker t;
+  EXPECT_EQ(t.update(START, true, false, false), Reason::None);  // the sleep hold is still down
+  EXPECT_EQ(t.update(START + 100, true, false, false), Reason::None);
+  EXPECT_EQ(t.update(START + LIMIT - 1, true, false, false), Reason::None);
+  EXPECT_EQ(t.update(START + LIMIT, true, false, false), Reason::PowerButton);  // only now does the wait run out
+}
+
+TEST(UsbWake, ReleasingAfterALargeStartTimeStillArms) {
+  constexpr unsigned long START = 3000000000UL;
+  Tracker t;
+  t.update(START, true, false, false);
+  EXPECT_EQ(t.update(START + 200, false, false, false), Reason::None);
+  EXPECT_EQ(t.update(START + 300, true, false, false), Reason::PowerButton);
+}
+
+TEST(UsbWake, WorksAcrossTheMillisWrap) {
+  const unsigned long nearWrap = static_cast<unsigned long>(-1000);
+  Tracker t;
+  EXPECT_EQ(t.update(nearWrap, true, false, false), Reason::None);
+  EXPECT_EQ(t.update(nearWrap + LIMIT - 1, true, false, false), Reason::None);  // wraps past zero inside this sum
+  EXPECT_EQ(t.update(nearWrap + LIMIT, true, false, false), Reason::PowerButton);
+}

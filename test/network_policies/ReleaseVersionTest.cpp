@@ -74,3 +74,20 @@ TEST(ReleaseVersion, StripsOneLeadingV) {
   EXPECT_STREQ(stripLeadingV("vv1.2.3"), "v1.2.3");
   EXPECT_STREQ(stripLeadingV(""), "");
 }
+
+TEST(ReleaseVersion, ASixDigitNumberIsTheLargestWeRead) {
+  EXPECT_TRUE(must("999999.0.0").major == 999999);
+  Version version{};
+  EXPECT_FALSE(parse("1000000.0.0", &version));  // seven digits
+  EXPECT_FALSE(parse("1.2.1000000", &version));
+}
+
+TEST(ReleaseVersion, OnlyTheKnownSuffixShapesAreAccepted) {
+  Version version{};
+  EXPECT_FALSE(parse("1.2.3rcfoo", &version));  // "rc" may be followed by digits only
+  EXPECT_FALSE(parse("1.2.3x", &version));
+  EXPECT_TRUE(parse("1.2.3rc", &version));
+  EXPECT_TRUE(parse("1.2.3rc12", &version));
+  EXPECT_TRUE(parse("1.2.3-slim", &version));       // device builds add "-<name>"
+  EXPECT_TRUE(parse("1.2.3-rc+abc123", &version));  // and "-rc+<hash>"
+}

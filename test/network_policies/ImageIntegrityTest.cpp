@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <set>
+#include <string>
 
 #include "network/ImageIntegrity.h"
 
@@ -13,6 +15,12 @@ Expectation expect(const char* digestText, size_t size) {
   Expectation e;
   e.size = size;
   e.hasDigest = parseDigest(digestText, e.digest);
+  return e;
+}
+
+Expectation expectBad(const char* digestText, size_t size) {
+  Expectation e = expect(digestText, size);
+  e.digestMalformed = *digestText != '\0' && !e.hasDigest;
   return e;
 }
 
@@ -79,6 +87,22 @@ TEST(ImageIntegrity, AnImageBiggerThanTheSlotIsRefusedFirst) {
   EXPECT_EQ(verify(expect(HEX_A, 4096), 4096, 4096, got, true), Verdict::Ok);
 }
 
+TEST(ImageIntegrity, MoreBytesThanTheSlotHoldsIsTooLargeEvenWhenTheListedSizeFits) {
+  // The release lists 1000 bytes but the stream was longer than the slot: refuse as too large, not just "different".
+  uint8_t got[DIGEST_BYTES];
+  bytes(got);
+  EXPECT_EQ(verify(expect(HEX_A, 1000), 5000, 4096, got, true), Verdict::TooLarge);
+}
+
+TEST(ImageIntegrity, ADigestThatIsPresentButNotValidIsRefusedWhetherOrNotOneIsRequired) {
+  // A release that lists something we cannot read as a hash is not the same as a release that lists none.
+  uint8_t got[DIGEST_BYTES];
+  bytes(got);
+  Expectation e = expectBad("sha256:not-a-hash", 1000);
+  EXPECT_EQ(verify(e, 1000, 4096, got, true), Verdict::BadDigest);
+  EXPECT_EQ(verify(e, 1000, 4096, got, false), Verdict::BadDigest);
+}
+
 TEST(ImageIntegrity, ADifferentHashIsRefused) {
   uint8_t got[DIGEST_BYTES];
   bytes(got);
@@ -96,7 +120,10 @@ TEST(ImageIntegrity, NoPublishedHashIsRefusedOnlyWhenRequired) {
 }
 
 TEST(ImageIntegrity, EveryVerdictHasAReadableName) {
-  for (Verdict v : {Verdict::Ok, Verdict::NoDigest, Verdict::SizeMismatch, Verdict::TooLarge, Verdict::HashMismatch}) {
-    EXPECT_GE(strlen(describe(v)), 2u);
+  std::set<std::string> names;
+  for (Verdict v : {Verdict::Ok, Verdict::NoDigest, Verdict::BadDigest, Verdict::SizeMismatch, Verdict::TooLarge,
+                    Verdict::HashMismatch}) {
+    EXPECT_TRUE(names.insert(describe(v)).second) << "two verdicts share a name";
+    EXPECT_STRNE(describe(v), "unknown");
   }
 }
