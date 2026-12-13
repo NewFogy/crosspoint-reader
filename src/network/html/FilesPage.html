@@ -3429,7 +3429,8 @@ class UploadQueue {
     return counts;
   }
   lines() {
-    return this.items.map((item) => `${item.name}: ${item.state === 'failed' ? `failed (${item.reason})` : item.state}`);
+    // No template literal inside a template literal: the page minifier cannot read it.
+    return this.items.map((item) => item.name + ': ' + (item.state === 'failed' ? 'failed (' + item.reason + ')' : item.state));
   }
 }
 

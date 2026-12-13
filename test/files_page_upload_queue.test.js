@@ -134,3 +134,8 @@ test('FilesPage uses the snippet for every upload', () => {
   assert.match(page, /withUploadTimeout\(uploadFileHTTP\(/);
   assert.match(page, /id="uploadQueueList"/);
 });
+
+test('the snippet has no template literal inside a template literal (the page minifier cannot read that)', () => {
+  const match = page.match(/\/\/ <upload-queue>([\s\S]*?)\/\/ <\/upload-queue>/);
+  assert.doesNotMatch(match[1], /\$\{[^}]*`/);
+});
