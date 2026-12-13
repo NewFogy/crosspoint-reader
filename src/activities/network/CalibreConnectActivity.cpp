@@ -85,11 +85,21 @@ void CalibreConnectActivity::startWebServer() {
 
   if (webServer->isRunning()) {
     state = CalibreConnectState::SERVER_RUNNING;
+    session.start(millis());
     requestUpdate();
   } else {
     state = CalibreConnectState::ERROR;
     requestUpdate();
   }
+}
+
+// A transfer keeps the session alive; otherwise it ends after the idle limit (SyncSession.h).
+void CalibreConnectActivity::endSessionIfIdle(const unsigned long now) {
+  session.noteActivity(webServer->lastActivityMs());
+  session.setBusy(webServer->uploadInProgress(), now);
+  if (!session.expired(now)) return;
+  LOG_INF("CAL", "No activity for %lu s; ending the Calibre session", session.idleLimitMs() / 1000UL);
+  exitRequested = true;
 }
 
 void CalibreConnectActivity::loop() {
@@ -119,6 +129,8 @@ void CalibreConnectActivity::loop() {
       }
     }
     lastHandleClientTime = millis();
+
+    endSessionIfIdle(lastHandleClientTime);
 
     const auto status = webServer->getWsUploadStatus();
     bool changed = false;

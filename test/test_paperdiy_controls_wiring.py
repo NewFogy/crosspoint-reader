@@ -265,6 +265,28 @@ class ReaderQuickFlip(unittest.TestCase):
                 self.assertRegex(body, r"complexity-allow: \S+ .{20,}")
 
 
+class EveryWifiScreenEndsItself(unittest.TestCase):
+    """Wi-Fi is on only while the owner uses it (SPEC-draft.md, R2). File Transfer and Calibre Connect both run a web
+    server, so both must end their session after the idle limit (src/network/SyncSession.h, host tested)."""
+
+    def test_calibre_connect_uses_the_session_timer(self):
+        header = read("src/activities/network/CalibreConnectActivity.h")
+        source = read("src/activities/network/CalibreConnectActivity.cpp")
+        self.assertIn("SyncSession session;", header)
+        self.assertIn("session.start(millis());", source)
+        check = source.split("void CalibreConnectActivity::endSessionIfIdle(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("session.noteActivity(webServer->lastActivityMs());", check)
+        self.assertIn("session.setBusy(webServer->uploadInProgress(),", check)
+        self.assertIn("session.expired(now)", check)
+        self.assertIn("exitRequested = true;", check)
+        loop = source.split("void CalibreConnectActivity::loop()", 1)[1]
+        self.assertIn("endSessionIfIdle(", loop)
+
+    def test_file_transfer_still_does(self):
+        source = read("src/activities/network/CrossPointWebServerActivity.cpp")
+        self.assertIn("session.expired(now)", source)
+
+
 class UpdateRefusesOnALowBattery(unittest.TestCase):
     """Writing an image takes minutes of Wi-Fi and flash writes: a flat battery must not start it. The rule is
     host tested (UpdatePolicyTest); this guards that the install step still asks it, before it downloads anything."""

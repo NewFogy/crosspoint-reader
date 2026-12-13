@@ -6,6 +6,7 @@
 
 #include "activities/Activity.h"
 #include "network/CrossPointWebServer.h"
+#include "network/SyncSession.h"
 
 enum class CalibreConnectState { WIFI_SELECTION, SERVER_STARTING, SERVER_RUNNING, ERROR };
 
@@ -29,11 +30,14 @@ class CalibreConnectActivity final : public Activity {
   unsigned long lastRepaintAt = 0;
   bool repaintPending = false;
   bool exitRequested = false;
+  // Ends the session, and with it the Wi-Fi radio, after a stretch with no activity (same rule as File Transfer).
+  SyncSession session;
 
   void renderServerRunning() const;
 
   void onWifiSelectionComplete(bool connected);
   void startWebServer();
+  void endSessionIfIdle(unsigned long now);
 
  public:
   explicit CalibreConnectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
