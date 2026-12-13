@@ -210,6 +210,52 @@ class WorkflowTest(unittest.TestCase):
 
         self.assertTrue(fnmatch.fnmatch(name, "crosspoint-*-paperdiy.factory.bin"))
 
+    def workflow(self):
+        import yaml
+
+        return yaml.safe_load(self.text)
+
+    def test_the_workflow_as_a_whole_can_only_read(self):
+        self.assertEqual(self.workflow()["permissions"], {"contents": "read"})
+
+    def test_each_job_asks_only_for_what_it_needs(self):
+        jobs = self.workflow()["jobs"]
+        self.assertEqual(jobs["build"].get("permissions", {"contents": "read"}), {"contents": "read"})
+        self.assertEqual(jobs["attach"]["permissions"], {"contents": "write"})
+        self.assertEqual(jobs["deploy"]["permissions"], {"pages": "write", "id-token": "write"})
+
+    def test_only_a_published_release_attaches_or_deploys(self):
+        jobs = self.workflow()["jobs"]
+        self.assertIn("github.event_name == 'release'", jobs["attach"]["if"])
+        self.assertIn("github.event_name == 'release'", jobs["deploy"]["if"])
+
+    def test_a_prerelease_never_reaches_the_public_page(self):
+        deploy_if = self.workflow()["jobs"]["deploy"]["if"]
+        self.assertIn("!github.event.release.prerelease", deploy_if)
+
+    def test_a_dry_run_can_be_started_by_hand_and_publishes_nothing(self):
+        data = self.workflow()
+        triggers = data.get("on", data.get(True))
+        inputs = triggers["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["dry_run"]["default"], True)
+        self.assertIn("tag", inputs)
+        self.assertEqual(self.workflow()["jobs"]["attach"]["needs"], "build")
+
+    def test_the_site_is_kept_as_an_artifact_for_inspection(self):
+        self.assertIn("actions/upload-artifact@", self.text)
+
+    def test_the_installer_tool_is_pinned(self):
+        self.assertNotIn('version: "latest"', self.text)
+        self.assertRegex(self.text, r'version: "\d+\.\d+\.\d+"')
+
+    def test_a_tag_that_is_not_a_version_stops_the_build(self):
+        self.assertIn("^v?[0-9]+\\.[0-9]+\\.[0-9]+(rc[0-9]*)?$", self.text)
+
+    def test_the_prerelease_environment_follows_the_tag_name(self):
+        # A dry run has no release object, so the tag decides. release.yml publishes a prerelease as <version>rc.
+        self.assertIn("contains(", self.text)
+        self.assertNotIn("github.event.release.prerelease && 'paperdiy-gh_release_rc'", self.text)
+
     def test_strips_the_v_from_the_tag_like_the_release_workflow(self):
         self.assertIn('${RELEASE_TAG#v}', self.text)
         self.assertIn('${RELEASE_TAG#v}', (ROOT / ".github" / "workflows" / "release.yml").read_text())
