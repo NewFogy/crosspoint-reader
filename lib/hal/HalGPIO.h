@@ -130,6 +130,8 @@ class HalGPIO {
   // Hides every button from the rest of the firmware (the raw feedback above
   // still reports). Used while the controls are locked.
   void setInputMasked(bool masked);
+  // True while the controls are locked: other input routes (the Bluetooth remote) must stay quiet too.
+  bool isInputMasked() const { return inputMasked; }
   // Switches the red status LED. True once the level is applied (or already was);
   // false when the board has none or the write failed, so call it again to retry.
   bool setStatusLed(bool on);

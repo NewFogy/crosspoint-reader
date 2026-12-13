@@ -324,6 +324,7 @@ bool releaseCaches() {
 }
 
 bool deliver(const bleturner::Action action) {
+  if (gpio.isInputMasked()) return false;  // a locked device ignores every input route
   switch (action) {
     case bleturner::Action::NextPage:
       return activityManager.remoteTurn(true, false);

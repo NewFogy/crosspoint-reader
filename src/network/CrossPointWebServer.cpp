@@ -378,6 +378,23 @@ namespace {
 // listed so the library counts it; a handshake without one is refused.
 const char* kWsMandatoryHeaders[] = {"Host"};  // not const: the library takes `const char* []`
 
+// Refuses requests that a web page in the owner's browser sends (RequestOriginPolicy.h): another site's POST,
+// and any request under a name that is not the device's (DNS rebinding). Browsers add these headers
+// themselves and a page cannot change them; curl and WebDAV clients send none.
+bool refuseOtherSites(WebServer& s, Middleware::Callback next) {
+  const auto method = s.method();
+  const bool changes = method != HTTP_GET && method != HTTP_HEAD && method != HTTP_OPTIONS;
+  const String host = s.header("Host");
+  const String origin = s.header("Origin");
+  const String site = s.header("Sec-Fetch-Site");
+  if (request_origin::check(changes, host.c_str(), origin.c_str(), site.c_str()) == request_origin::Verdict::Allow) {
+    return next();
+  }
+  LOG_ERR("WEB", "Refused a request from another site (host '%s', origin '%s')", host.c_str(), origin.c_str());
+  s.send(403, "text/plain", "Forbidden");
+  return true;
+}
+
 void guardWebSocketHandshake(WebSocketsServer& ws) {
   ws.onValidateHttpHeader(
       [](String name, String value) { return request_origin::handshakeHeaderAllowed(name.c_str(), value.c_str()); },
@@ -467,19 +484,7 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
   // Refuse requests that a web page in the owner's browser sends (RequestOriginPolicy.h): another site's
   // POST, and any request under a name that is not the device's (DNS rebinding). Browsers add these
   // headers themselves and a page cannot change them; curl and WebDAV clients send none.
-  server->addMiddleware([](WebServer& s, Middleware::Callback next) {
-    const auto method = s.method();
-    const bool changes = method != HTTP_GET && method != HTTP_HEAD && method != HTTP_OPTIONS;
-    const String host = s.header("Host");
-    const String origin = s.header("Origin");
-    const String site = s.header("Sec-Fetch-Site");
-    if (request_origin::check(changes, host.c_str(), origin.c_str(), site.c_str()) == request_origin::Verdict::Allow) {
-      return next();
-    }
-    LOG_ERR("WEB", "Refused a request from another site (host '%s', origin '%s')", host.c_str(), origin.c_str());
-    s.send(403, "text/plain", "Forbidden");
-    return true;
-  });
+  server->addMiddleware(refuseOtherSites);
 
   // Setup routes
   LOG_DBG("WEB", "Setting up routes...");
