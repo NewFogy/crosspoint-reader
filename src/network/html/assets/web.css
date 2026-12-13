@@ -861,6 +861,12 @@ body.web-ui  {
     box-sizing: border-box;
     max-width: 100%;
   }
+  /* Fingertip size. Source: Apple's Human Interface Guidelines (44 pt) and Material Design (48 dp) touch
+     targets; test/web_layout_e2e.py asks for at least 40 px. */
+  .web-ui input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .web-ui select, .web-ui button, .web-ui .btn-small  {
+    min-height: 44px;
+  }
   .web-ui .family  {
     gap: 12px;
   }

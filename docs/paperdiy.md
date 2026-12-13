@@ -244,6 +244,7 @@ python3 test/visual/paperdiy/run_visual.py
 pio run -e simulator_paperdiy_idle && python3 test/sync_session_e2e.py
 python3 test/paperdiy_controls_e2e.py && python3 test/low_battery_sync_e2e.py
 python3 test/paperdiy_orientation_e2e.py && python3 test/web_settings_e2e.py
+pip install playwright && playwright install chromium && python3 test/web_layout_e2e.py
 ```
 
 Local checks run through pre-commit:
