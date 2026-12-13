@@ -265,6 +265,27 @@ class ReaderQuickFlip(unittest.TestCase):
                 self.assertRegex(body, r"complexity-allow: \S+ .{20,}")
 
 
+class UpdateRefusesOnALowBattery(unittest.TestCase):
+    """Writing an image takes minutes of Wi-Fi and flash writes: a flat battery must not start it. The rule is
+    host tested (UpdatePolicyTest); this guards that the install step still asks it, before it downloads anything."""
+
+    body = read("src/activities/settings/OtaUpdateActivity.cpp").split("void OtaUpdateActivity::runUpdateInstall()", 1)[1].split(
+        "\n}\n", 1
+    )[0]
+
+    def test_the_install_asks_the_policy_before_it_downloads(self):
+        self.assertIn("update_policy::canInstall(", self.body)
+        self.assertLess(self.body.index("update_policy::canInstall("), self.body.index("installUpdate("))
+
+    def test_a_refusal_stops_the_install(self):
+        refusal = self.body.split("Verdict::BatteryTooLow", 1)[1].split("installUpdate(", 1)[0]
+        self.assertIn("return;", refusal)
+        self.assertIn("state = FAILED", refusal)
+
+    def test_usb_power_is_passed_to_the_policy(self):
+        self.assertIn("gpio.isUsbConnected()", self.body.split("installUpdate(", 1)[0])
+
+
 class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
     """Guards for glue the host cannot run: both install paths must act on the scanner's verdict."""
 
