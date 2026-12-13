@@ -35,6 +35,7 @@ add_policy_test(SyncStartPolicyTest SyncStartPolicyTest.cpp)
 add_policy_test(RestartPolicyDefaultTest RestartPolicyTest.cpp DEFINES EXPECT_AVOIDED=0)
 add_policy_test(RestartPolicyAvoidedTest RestartPolicyTest.cpp
   DEFINES CROSSPOINT_AVOID_HEAP_RESTART=1 EXPECT_AVOIDED=1)
+add_policy_test(RequestOriginPolicyTest RequestOriginPolicyTest.cpp)
 add_policy_test(CorsPolicyDefaultTest CorsPolicyTest.cpp DEFINES EXPECT_CROSS_ORIGIN=1)
 add_policy_test(CorsPolicySameOriginTest CorsPolicyTest.cpp
   DEFINES CROSSPOINT_NO_CROSS_ORIGIN=1 EXPECT_CROSS_ORIGIN=0)
