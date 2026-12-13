@@ -67,9 +67,12 @@ class PaperDiyControls {
   // locked device up for ever.
   bool lockSleepDue(unsigned long nowMs, bool blocked) {
     if (!locked_) return false;
+    // The cap counts from the lock whether or not the block has ended, so a block that ends at minute 14 cannot
+    // push the sleep to minute 17.
+    if (nowMs - lockedSinceMs_ >= LOCK_BLOCK_CAP_MS) return true;
     if (blocked) {
       lastUnblockedMs_ = nowMs;
-      return nowMs - lockedSinceMs_ >= LOCK_BLOCK_CAP_MS;
+      return false;
     }
     return nowMs - lastUnblockedMs_ >= LOCK_SLEEP_MS;
   }
