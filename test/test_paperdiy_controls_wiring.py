@@ -194,6 +194,29 @@ class WifiListDoesNotBlockSleepForEver(unittest.TestCase):
             self.assertNotIn(idle, rule)
 
 
+class UsbNapWakeBootsLikeASleepWake(unittest.TestCase):
+    """The USB nap ends in a software restart. A restart is not a sleep wake to the boot code, so it would show the
+    boot splash. The nap leaves a marker that the next boot reads once and turns into a power button wake, the way a
+    battery-powered power click boots. (A source guard: it needs a real reset to run.)"""
+
+    hal = read("lib/hal/HalGPIO.cpp")
+    power = read("lib/hal/HalPowerManager.cpp")
+
+    def test_the_nap_marks_the_wake_before_it_restarts(self):
+        body = self.power.split("static void sleepUntilWakeOnUsb()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("HalGPIO::markUsbNapWake();", body)
+        self.assertLess(body.index("HalGPIO::markUsbNapWake();"), body.index("esp_restart();"))
+
+    def test_only_a_software_restart_with_the_marker_counts(self):
+        body = self.hal.split("HalGPIO::WakeupReason HalGPIO::readWakeupReason()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("resetReason == ESP_RST_SW && usbNapMarker == USB_NAP_MARKER", body)
+        self.assertIn("usbNapMarker = 0;", body)  # used once, so a later restart is not mistaken for it
+
+    def test_the_reason_is_worked_out_once_per_boot(self):
+        body = self.hal.split("HalGPIO::WakeupReason HalGPIO::getWakeupReason() const", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("static const WakeupReason", body)
+
+
 class KeyFlashSetting(unittest.TestCase):
     """The owner can turn the LED flash for an accepted key off (SPEC-draft.md R6, LED)."""
 
