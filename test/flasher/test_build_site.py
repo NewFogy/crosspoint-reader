@@ -208,7 +208,10 @@ class PageTest(unittest.TestCase):
         self.assertRegex(match.group(1), r"^\d+\.\d+\.\d+$")
 
     def test_tells_the_owner_how_to_enter_download_mode(self):
-        self.assertIn("red LED blinks", self.page)
+        # M5PM1 datasheet, BTN_CFG (0x49): the chip's long press is 2 s from the factory and 4 s with
+        # this firmware, so five seconds works for both. Nothing we read says the LED blinks.
+        self.assertIn("5 seconds", self.page)
+        self.assertNotIn("LED blinks", self.page)
 
     def test_explains_the_browser_requirement(self):
         self.assertIn("Chrome or Edge", self.page)
