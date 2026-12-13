@@ -12,11 +12,14 @@ binary has not been built.
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sim_required import skip_unless_built  # noqa: E402
 DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
 HOME = "0:WAIT:Entering activity: Home"
 # Home -> File Transfer is the third item. Select it with a held bottom key (ENTER).
@@ -60,7 +63,7 @@ def screen_shows(output, text):
     return any(text in line for line in output.splitlines() if line.startswith("[SIM] SCREEN:"))
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class LowBatteryBeforeSync(unittest.TestCase):
     def test_a_low_battery_on_battery_power_asks_first(self):
         out = run(f"{HOME};{OPEN_TRANSFER};3500:QUIT", battery=15, usb=False)
@@ -101,7 +104,7 @@ SETTINGS_WIFI = (
 WIFI_LIST = "WifiSelection"
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class LowBatteryBeforeAnyWifiScreen(unittest.TestCase):
     """The owner asked for the question on every way into Wi-Fi, not only File Transfer (P-D11)."""
 

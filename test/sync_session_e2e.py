@@ -24,6 +24,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sim_required import skip_unless_built  # noqa: E402
 DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
 IDLE_LIMIT_MS = 4000  # -DCROSSPOINT_SYNC_IDLE_MS in env:simulator_paperdiy_idle
 PORT = 18090
@@ -122,7 +124,7 @@ class Simulator:
         self.dir.cleanup()
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class SyncSessionIdleTest(unittest.TestCase):
     def setUp(self):
         if not port_free(PORT) or not port_free(PORT + 1):

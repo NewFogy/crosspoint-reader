@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import web_settings_e2e  # noqa: E402
+from sim_required import skip_unless_built  # noqa: E402
 
 try:
     from playwright.sync_api import sync_playwright
@@ -69,7 +70,7 @@ MEASURE = """
 
 
 @unittest.skipUnless(sync_playwright, "pip install playwright && playwright install chromium")
-@unittest.skipUnless(web_settings_e2e.binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(web_settings_e2e.binary_path(), "build env:simulator_paperdiy_idle first")
 class WebLayoutE2E(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

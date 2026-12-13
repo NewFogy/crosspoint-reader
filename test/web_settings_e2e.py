@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -25,6 +26,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sim_required import skip_unless_built  # noqa: E402
 DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
 PORT = 18095
 SCRIPT = (
@@ -119,7 +122,7 @@ class Device:
             self.dir.cleanup()
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class WebSettingsE2E(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

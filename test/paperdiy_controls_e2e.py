@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sim_required import skip_unless_built  # noqa: E402
 DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
 LOCK_SLEEP_MS = 4000  # -DCROSSPOINT_LOCK_SLEEP_MS in env:simulator_paperdiy_idle
 HOME = "0:WAIT:Entering activity: Home"
@@ -88,7 +89,7 @@ def pulses(levels):
     return sum(1 for i, level in enumerate(levels) if level and (i == 0 or not levels[i - 1]))
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class PaperDiyControlsE2E(unittest.TestCase):
     def test_an_accepted_key_flashes_once(self):
         out = run(f"{HOME};300:DOWN;2500:QUIT", 5)

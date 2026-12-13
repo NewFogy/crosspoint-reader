@@ -11,6 +11,11 @@ permissions:
 env:
   PYTHON_VERSION: '3.13'
 
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   history:
     name: Commit messages and attribution
@@ -42,10 +47,14 @@ jobs:
           fi
 
       - name: No tool attribution in added lines or commit messages
-        run: python3 scripts/quality/check_no_ai_markers.py --base "${{ steps.base.outputs.rev }}"
+        env:
+          BASE_REV: ${{ steps.base.outputs.rev }}
+        run: python3 scripts/quality/check_no_ai_markers.py --base "$BASE_REV"
 
       - name: Commit message format
-        run: python3 scripts/quality/check_commit_msg.py --range "${{ steps.base.outputs.rev }}"
+        env:
+          BASE_REV: ${{ steps.base.outputs.rev }}
+        run: python3 scripts/quality/check_commit_msg.py --range "$BASE_REV"
 
   guards:
     name: Guard script tests
@@ -77,8 +86,14 @@ jobs:
       - name: PaperDIY controls are wired into the firmware
         run: python3 test/test_paperdiy_controls_wiring.py -v
 
-      - name: Page keepalive
-        run: node --test test/files_page_keepalive.test.js
+      - name: Page keepalive and upload queue
+        run: node --test test/files_page_keepalive.test.js test/files_page_upload_queue.test.js
+
+      - name: Remote button input
+        run: python3 test/test_remote_button_input.py
+
+      - name: A missing simulator fails in CI
+        run: python3 test/test_sim_required.py
 
       - name: Flasher site builder and workflow
         run: python3 -m unittest discover -s test/flasher -p 'test_*.py' -v
@@ -167,6 +182,8 @@ jobs:
   visual:
     name: PaperDIY screenshots (desktop simulator)
     runs-on: ubuntu-latest
+    env:
+      REQUIRE_SIM: "1"  # a missing simulator build fails the end-to-end tests instead of skipping them
     steps:
       - uses: actions/checkout@v6
         with:

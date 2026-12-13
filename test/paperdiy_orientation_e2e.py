@@ -18,6 +18,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sim_required import skip_unless_built  # noqa: E402
 sys.path.insert(0, str(ROOT / "test" / "visual" / "paperdiy"))
 import visual_lib  # noqa: E402  (builds the small test book)
 
@@ -89,7 +91,7 @@ SETTINGS_TO_ROW = f"{HOME};300:DOWN;700:DOWN;1100:DOWN;1500:ENTER;2500:DOWN;3000
 ROW_ACTION_AT = 4200 + 500 * ROWS_ABOVE_ORIENTATION + 300
 
 
-@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+@skip_unless_built(binary_path(), "build env:simulator_paperdiy_idle first")
 class OrientationE2E(unittest.TestCase):
     def setUp(self):
         self.folder, self.root = fresh_folder()
