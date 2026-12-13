@@ -4,7 +4,9 @@
 
 namespace paperdiy_orientation {
 
-StrId valueLabel() { return SETTINGS.paperDiyPowerTop != 0 ? StrId::STR_POWER_BUTTON_TOP : StrId::STR_POWER_BUTTON_BOTTOM; }
+StrId valueLabel() {
+  return SETTINGS.paperDiyPowerTop != 0 ? StrId::STR_POWER_BUTTON_TOP : StrId::STR_POWER_BUTTON_BOTTOM;
+}
 
 void toggle() {
   SETTINGS.paperDiyPowerTop = SETTINGS.paperDiyPowerTop != 0 ? 0 : 1;

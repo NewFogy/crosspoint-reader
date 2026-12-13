@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -13,6 +15,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/FirmwareFlasher.h"
+#include "network/UpdatePolicy.h"
 
 void SdFirmwareUpdateActivity::onEnter() {
   Activity::onEnter();
@@ -152,6 +155,20 @@ void SdFirmwareUpdateActivity::onConfirmationResult(const ActivityResult& result
 
 void SdFirmwareUpdateActivity::performUpdate() {
   LOG_INF("FW", "SD update: %s (%u bytes)", firmwarePath.c_str(), static_cast<unsigned>(firmwareSize));
+
+  // A flat battery must not start a flash write; USB power overrides (the same rule as the network update).
+  uint16_t battery = 0;
+  const bool batteryKnown = powerManager.readBatteryPercentage(battery);
+  if (update_policy::canInstall(batteryKnown, battery, gpio.isUsbConnected()) ==
+      update_policy::Verdict::BatteryTooLow) {
+    LOG_INF("FW", "SD update refused: battery %u%% is below %d%% and no USB power", battery,
+            update_policy::MIN_BATTERY_PERCENT);
+    errorMessage = tr(STR_UPDATE_BATTERY_LOW);
+    RenderLock lock(*this);
+    state = State::FAILED;
+    requestUpdate();
+    return;
+  }
 
   auto progressCb = +[](size_t written, size_t total, void* ctx) {
     auto* self = static_cast<SdFirmwareUpdateActivity*>(ctx);
