@@ -86,7 +86,26 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   xSemaphoreGive(modeMutex);
 }
 
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
+// Source: the vendor demo sends the shutdown again every second until the power goes
+// (M5PaperDIY-UserDemo at 71748ca, main/apps/app_shutdown/app_shutdown.cpp:297-305; the demo never stops, we try 3
+// times).
+constexpr int SHUTDOWN_ATTEMPTS = 3;
+constexpr unsigned long SHUTDOWN_RETRY_MS = 1000;
+#endif
+
 #if FREEINK_DEVICE_PAPERDIY
+// The sleep hold may still be down when sleep starts. Wait (up to this long) for the PM1 to report it released, so
+// the release is not read as a power-on click right after the shutdown. Source: our choice.
+constexpr unsigned long BUTTON_RELEASE_WAIT_MS = 3000;
+static void waitForPowerButtonRelease() {
+  const unsigned long start = millis();
+  bool pressed = true;
+  while (millis() - start < BUTTON_RELEASE_WAIT_MS && freeink::paperdiy::readPowerButtonPressed(&pressed) && pressed) {
+    delay(20);
+  }
+}
+
 // Reached only when the PM1 shutdown did not cut power, which means USB keeps the board running.
 // The power button is wired only to the PM1, so a deep-sleeping ESP could never see it: instead the
 // board naps in light sleep and looks at the power button and both side keys every usb_wake::POLL_MS.
@@ -103,7 +122,8 @@ void HalPowerManager::setPowerSaving(bool enabled) {
     const bool down = digitalRead(keys.down) == LOW;
     if (wake.update(millis(), power, up, down) != usb_wake::Reason::None) break;
     esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(usb_wake::POLL_MS) * 1000ULL);
-    esp_light_sleep_start();
+    // If light sleep returns an error at once, still wait a poll period so this loop cannot spin on the I2C bus.
+    if (esp_light_sleep_start() != ESP_OK) delay(usb_wake::POLL_MS);
   }
   esp_restart();
 }
@@ -178,8 +198,17 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   // Its power button is behind the M5PM1 PMIC rather than an ESP GPIO, so
   // normal GPIO deep sleep would have no wake source. Ask the PMIC to shut the
   // device down; a button click then restarts it through a cold boot.
-  if (freeink::m5pm1::requestShutdown()) {
-    delay(1000);  // allow the PMIC firmware time to drop power
+#if FREEINK_DEVICE_PAPERDIY
+  waitForPowerButtonRelease();
+#endif
+  // A write that fails is tried again, as the vendor demo does every second; one that works is given a second to
+  // cut the power. If the board is still running afterwards, USB powers it (see sleepUntilWakeOnUsb).
+  for (int attempt = 0; attempt < SHUTDOWN_ATTEMPTS; ++attempt) {
+    if (freeink::m5pm1::requestShutdown()) {
+      delay(1000);  // allow the PMIC firmware time to drop power
+      break;
+    }
+    delay(SHUTDOWN_RETRY_MS);
   }
 #endif
 #if FREEINK_DEVICE_PAPERDIY

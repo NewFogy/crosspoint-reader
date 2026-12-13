@@ -347,6 +347,31 @@ class SdUpdateRefusesOnALowBattery(unittest.TestCase):
         self.assertIn("gpio.isUsbConnected()", self.body.split("flashFromSdPath(", 1)[0])
 
 
+class DeadPanelDoesNotHang(unittest.TestCase):
+    """If the panel supply cannot be switched on, LovyanGFX ignores the failed bus init and a later refresh waits
+    for a completion that never comes. The driver must skip every draw instead (a source guard: the LovyanGFX
+    driver cannot be built for the host)."""
+
+    text = read("freeink-sdk/libs/display/FreeInkDisplay/src/driver/LgfxEpdDriver.cpp")
+
+    def test_a_failed_prepare_marks_the_panel_unusable(self):
+        init = self.text.split("bool init() override {", 1)[1].split("\n  }\n", 1)[0]
+        self.assertIn("g_panelUsable = false;", init)
+        self.assertLess(init.index("g_panelUsable = false;"), init.index("lgfx::Bus_EPD::init()"))
+
+    def test_every_draw_path_checks_it(self):
+        push = self.text.split("void pushCanvas(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("!g_panelUsable", push)
+        clean = self.text.split("void normalizeForCleanBank()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("!g_panelUsable", clean)
+
+    def test_sleep_is_not_sent_to_a_bus_that_never_started(self):
+        sleeps = [line for line in self.text.splitlines() if "g_dev.sleep()" in line]
+        self.assertTrue(sleeps)
+        for line in sleeps:
+            self.assertIn("g_panelUsable", line)
+
+
 class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
     """Guards for glue the host cannot run: both install paths must act on the scanner's verdict."""
 
