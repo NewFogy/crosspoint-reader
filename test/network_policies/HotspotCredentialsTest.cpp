@@ -65,5 +65,5 @@ TEST(HotspotCredentials, WifiQrTextFollowsTheZxingFormat) {
 }
 
 TEST(HotspotCredentials, SpecialCharactersAreEscaped) {
-  EXPECT_EQ(wifiQrText("a;b,c:d\\e\"f", "p;q"), "WIFI:T:WPA;S:a\;b\\,c\\:d\\\\e\\\"f;P:p\;q;;");
+  EXPECT_EQ(wifiQrText("a;b,c:d\\e\"f", "p;q"), "WIFI:T:WPA;S:a\\;b\\,c\\:d\\\\e\\\"f;P:p\\;q;;");
 }

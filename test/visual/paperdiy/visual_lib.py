@@ -204,6 +204,7 @@ def run_session(binary, steps, out_dir, timeout=180, extra_env=None):
             CROSSPOINT_SIM_SD=sd,
             CROSSPOINT_SIM_HTTP_PORT=str(HTTP_PORT),
             CROSSPOINT_SIM_SCREEN_TEXT="1",
+            CROSSPOINT_SIM_RANDOM_SEED="1",  # the hotspot password is on one of the screens
             CROSSPOINT_SIM_INPUT_SCRIPT=compile_script(steps, out_dir),
         )
         env.update(extra_env or {})

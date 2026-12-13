@@ -48,6 +48,7 @@ class CrossPointWebServerActivity final : public Activity {
   // Server status
   std::string connectedIP;
   std::string connectedSSID;  // For STA mode: network name, For AP mode: AP name
+  std::string apPassword;     // AP mode only: made fresh for each hotspot session (HotspotCredentials.h)
 
   // Performance monitoring
   unsigned long lastHandleClientTime = 0;

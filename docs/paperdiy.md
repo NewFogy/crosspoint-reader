@@ -139,6 +139,10 @@ The battery is small, so the radio stays off unless you start a sync.
   Calibre Connect and the loan time sync in a book. They share `Activity::startWifiSelectionForResult`
   (`src/activities/Activity.cpp`). This is the same 20% line that blocks a firmware update, and it applies to
   every board built from this fork. Create Hotspot is covered by the File Transfer question.
+- **The hotspot is protected.** Create Hotspot used to be an open network. It is now WPA2 with a password made
+  fresh for each session and shown on the screen next to the network name, and the Wi-Fi QR code carries it, so
+  joining is still one scan (`src/network/HotspotCredentials.h`). The device web page can change Wi-Fi and sync
+  passwords over plain HTTP, so an open network would have let anyone in range read them.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or

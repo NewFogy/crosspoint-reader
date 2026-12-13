@@ -48,7 +48,12 @@ class Device:
         self.root = Path(folder or self.dir.name)
         (self.root / "fs_" / "books").mkdir(parents=True, exist_ok=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CROSSPOINT_SIM_")}
-        env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_HTTP_PORT=str(PORT), CROSSPOINT_SIM_INPUT_SCRIPT=SCRIPT)
+        env.update(
+            SDL_VIDEODRIVER="dummy",
+            CROSSPOINT_SIM_HTTP_PORT=str(PORT),
+            CROSSPOINT_SIM_INPUT_SCRIPT=SCRIPT,
+            CROSSPOINT_SIM_SCREEN_TEXT="1",
+        )
         self.log_path = self.root / "simulator.log"
         self.log = self.log_path.open("w+")
         self.process = subprocess.Popen([str(binary_path())], cwd=self.root, env=env, stdout=self.log, stderr=self.log)
@@ -132,6 +137,15 @@ class WebSettingsE2E(unittest.TestCase):
         status, body = self.device.get("/api/settings")
         self.assertEqual(status, 200, body[:300])
         return {item["key"]: item for item in json.loads(body)}
+
+    def test_the_hotspot_is_protected_and_shows_its_password(self):
+        # The page edits Wi-Fi and sync passwords over plain HTTP, so the hotspot must not be open
+        # (src/network/HotspotCredentials.h). The password is made for the session and is on the screen.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and "Password: " not in self.device.log_text():
+            time.sleep(0.2)
+        match = re.search(r"\[SIM\] SCREEN: .*?Password: ([a-z2-9]{10})\b", self.device.log_text())
+        self.assertTrue(match, self.device.log_text()[-1500:])
 
     def test_the_pages_are_served(self):
         for path in ("/", "/settings"):
