@@ -3,7 +3,8 @@
 Status: experimental. The firmware builds and its host tests pass, but panel
 orientation, key order, charging, battery readout and the power button, lock and status LED
 behavior described below have not been checked on a device yet. See [the SDK notes](../freeink-sdk/docs/m5stack-paperdiy-support.md)
-for the full pin map and the list of open hardware checks.
+for the full pin map, the pinned references and the list of open hardware checks.
+Every hardware fact in the code or in these docs names its source or is marked UNSOURCED; the facts table is in the SDK notes.
 
 ## Build and flash
 
@@ -27,7 +28,7 @@ notes can be closed. Until an item has a result here, treat the behavior it cove
 2. The first screen draws. Note the orientation (landscape, upright or upside down) and any clipped edges.
 3. Key A and key B: confirm which physical key is previous and which is next.
 4. Page through an EPUB in each reading orientation. Look for ghosting after repeated fast refreshes.
-5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode, and the sleep hold must end well before it.
+5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode. The firmware moves that delay from the chip's 2 s default to 4 s (M5PM1 datasheet, BTN_CFG 0x49), so the 3 s sleep hold should end first. Note the real time.
 6. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
 7. A power click while the device is off turns it on and resumes the book. After sleep the panel still shows the page that was on it (no sleep screen is drawn).
 8. Orientation: Settings > Display > Screen orientation and the book menu's Flip screen turn the picture 180 degrees without a restart and without tearing, the keys trade places with it, and Reverse side keys trades them once more.
@@ -101,8 +102,9 @@ Status LED (one red LED, on or off only):
 
 The power button is wired only to the M5PM1 power chip. The firmware samples its held
 level every 40 ms. The chip's own double-click power-off is turned off so two quick
-clicks are two clicks. Its long-hold download mode is kept, so keep the 3 s sleep hold
-well under it: the first flash checklist measures this. Sleep itself takes a few seconds
+clicks are two clicks. Its long-hold download mode is kept, but the firmware moves its
+delay from the chip's 2 s default to the 4 s maximum, so the 3 s sleep hold ends first. The first
+flash checklist measures this. Sleep itself takes a few seconds
 after the 3 s mark (it saves the position and shuts things down; nothing is drawn), so let go
 when the LED dips at the mark instead of waiting for anything to change on the screen.
 
