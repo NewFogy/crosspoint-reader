@@ -10,13 +10,20 @@
 // manifest may read or write: their passwords are obfuscated with a device
 // key, so the files must stay on the device. Mirrors the getFilePath() of
 // WifiCredentialStore, OpdsServerStore, KOReaderCredentialStore, OpdsTokenStore and LcpPassphraseStore. Prefix
-// match, so the stores' temp/backup siblings are covered too.
+// match, so the stores' temp/backup siblings are covered too. The settings, state and licence-key files are
+// listed as well: a web page that could overwrite settings.json could switch on the plugin endpoints.
 namespace protectedpaths {
 
-inline constexpr const char* SENSITIVE_FILES[] = {"/.crosspoint/wifi.json", "/.crosspoint/opds.json",
-                                                  "/.crosspoint/koreader.json",
-                                                  "/.crosspoint/opds_tokens.json",       // OpdsTokenStore
-                                                  "/.crosspoint/lcp_passphrases.json"};  // LcpPassphraseStore
+inline constexpr const char* SENSITIVE_FILES[] = {
+    "/.crosspoint/wifi.json",
+    "/.crosspoint/opds.json",
+    "/.crosspoint/koreader.json",
+    "/.crosspoint/opds_tokens.json",      // OpdsTokenStore
+    "/.crosspoint/lcp_passphrases.json",  // LcpPassphraseStore
+    "/.crosspoint/lcp_device.json",       // the book-licence device key
+    "/.crosspoint/settings.json",         // writing it can switch on plugins
+    "/.crosspoint/state.json",            // the device's own state
+    "/.crosspoint/reading_sessions"};     // the reading log and its sync copy
 
 // SdFat also opens a name by its generated 8.3 alias (".crosspoint" is
 // CROSSP~1), which no spelling check can map back to the long name.
