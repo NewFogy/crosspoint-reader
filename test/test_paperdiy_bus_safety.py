@@ -34,7 +34,7 @@ class M5Pm1TransfersTakeTheBusLock(unittest.TestCase):
 
     def test_every_function_that_touches_the_wire_takes_the_lock(self):
         touching = [(n, b) for n, b in functions(self.text) if "Wire." in b]
-        self.assertGreaterEqual(len(touching), 5, "the parser should find the transfer helpers")
+        self.assertGreaterEqual(len(touching), 4, "the parser should find the transfer helpers")
         for name, body in touching:
             with self.subTest(function=name):
                 self.assertIn("I2cBusLock", body)

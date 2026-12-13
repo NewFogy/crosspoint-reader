@@ -71,6 +71,9 @@ jobs:
       - name: Build policy for the PaperDIY envs
         run: python3 test/test_paperdiy_build_policy.py -v
 
+      - name: PM1 transfers hold the I2C bus lock
+        run: python3 test/test_paperdiy_bus_safety.py -v
+
       - name: PaperDIY controls are wired into the firmware
         run: python3 test/test_paperdiy_controls_wiring.py -v
 
