@@ -39,6 +39,7 @@
 #include <string_view>
 
 #include "ClippingStore.h"
+#include "CorsPolicy.h"
 #include "CrossPointSettings.h"
 #include "FontInstaller.h"
 #include "OpdsServerStore.h"
@@ -421,8 +422,10 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
 
   // Add Access-Control-Allow-* headers to every response so web-based clients
   // and PWAs on other origins can use the HTTP API. Preflight OPTIONS requests
-  // are answered in handleNotFound().
-  server->enableCORS(true);
+  // are answered in handleNotFound(). The PaperDIY builds leave this off (CorsPolicy.h).
+  if (cors_policy::allowCrossOrigin()) {
+    server->enableCORS(true);
+  }
 
   // Every request counts as activity at its start and its end, so a long download is
   // not mistaken for an idle session once it finishes.
@@ -720,8 +723,8 @@ void CrossPointWebServer::handleJszip() const {
 
 void CrossPointWebServer::handleNotFound() const {
   // CORS preflight: routes are registered per-method, so OPTIONS requests land
-  // here. The Access-Control-Allow-* headers are added by enableCORS().
-  if (server->method() == HTTP_OPTIONS) {
+  // here. The Access-Control-Allow-* headers come from the CORS switch in begin().
+  if (cors_policy::allowCrossOrigin() && server->method() == HTTP_OPTIONS) {
     server->send(204, "text/plain", "");
     return;
   }

@@ -159,6 +159,10 @@ The battery is small, so the radio stays off unless you start a sync.
   fresh for each session and shown on the screen next to the network name, and the Wi-Fi QR code carries it, so
   joining is still one scan (`src/network/HotspotCredentials.h`). The device web page can change Wi-Fi and sync
   passwords over plain HTTP, so an open network would have let anyone in range read them.
+- **Other web sites cannot call the device.** Upstream CrossPoint tells browsers any site may use its web server.
+  The PaperDIY turns that off (`CROSSPOINT_NO_CROSS_ORIGIN`, `src/network/CorsPolicy.h`), so a page open in your
+  phone's browser cannot read your files or settings through the device. The device's own pages, WebDAV
+  clients and curl are not affected. Web apps from other sites that used the upstream API will not work.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or
@@ -276,7 +280,7 @@ python3 test/test_paperdiy_controls_wiring.py
 node --test test/files_page_keepalive.test.js
 
 # host tests for the update, network and session rules (ctest, from test/)
-ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|BatteryPolicy|SyncSession|SyncStartPolicy|PaperDiyControls|ImageIntegrity|ReleaseVersion|UpdateLog|HotspotCredentials|UsbWake|ReaderTimings|StatusLed|ProtectedPaths"
+ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|BatteryPolicy|SyncSession|SyncStartPolicy|PaperDiyControls|ImageIntegrity|ReleaseVersion|UpdateLog|HotspotCredentials|UsbWake|ReaderTimings|StatusLed|ProtectedPaths|CorsPolicy"
 
 # screenshots and the idle timeout end to end (need the simulator builds)
 python3 test/visual/paperdiy/run_visual.py
