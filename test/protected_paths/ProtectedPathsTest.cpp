@@ -43,8 +43,20 @@ TEST(ProtectedPaths, TheTokenAndPassphraseStoresAreProtectedToo) {
   EXPECT_FALSE(isPluginPath("/.crosspoint/opds_tokens.json"));
 }
 
+// Overwriting settings.json from a web page would switch on features the page may not touch (plugins, the
+// relay endpoints); the device's own keys and state files are not for the web at all.
+TEST(ProtectedPaths, TheDeviceSettingsAndStateAreProtectedToo) {
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/settings.json"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/settings.json.tmp"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/state.json"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/lcp_device.json"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/reading_sessions.jsonl"));
+  EXPECT_TRUE(isSensitivePath("/.crosspoint/./Settings.JSON"));
+  EXPECT_TRUE(isSensitivePath("/CROSSP~1/SETTIN~1.JSO"));
+  EXPECT_FALSE(isPluginPath("/.crosspoint/settings.json"));
+}
+
 TEST(ProtectedPaths, EverythingElseStaysReachable) {
-  EXPECT_FALSE(isSensitivePath("/.crosspoint/settings.json"));
   EXPECT_FALSE(isSensitivePath("/.crosspoint/library.idx"));
   EXPECT_FALSE(isSensitivePath("/.crosspoint/month-wallpaper.json"));
   EXPECT_FALSE(isSensitivePath("/.fonts/Noto/Noto_14.cpfont"));
