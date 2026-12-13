@@ -31,7 +31,7 @@ TEST(UpdateLog, UnreadableUrlsGiveAMarkerNotAGuess) {
   EXPECT_EQ(host(""), "(no host)");
   EXPECT_EQ(host("not a url"), "(no host)");
   EXPECT_EQ(host("https://"), "(no host)");
-  char out[8];
+  char out[16];
   hostOf(nullptr, out, sizeof(out));
   EXPECT_STREQ(out, "(no host)");
 }
