@@ -159,8 +159,12 @@ The battery is small, so the radio stays off unless you start a sync.
   `CROSSPOINT_RELEASE_REPO` in `platformio.ini`) and installs the asset named
   `crosspoint-<version>-paperdiy.bin`. It refuses an image built for another board and an
   image with no board tag; the board tag comes from the build flag
-  (`src/network/FirmwareBoardTag.cpp`, tested in `test/firmware_board_tag`). It does not check
-  the image's content (a checksum) yet: PLAN.md 2.3.
+  (`src/network/FirmwareBoardTag.cpp`, tested in `test/firmware_board_tag`). It also hashes the
+  download while it writes, and refuses the image before it can boot when the size or the SHA-256
+  differs from the release (GitHub's `digest` field for the asset), or when the release lists no
+  digest (`src/network/ImageIntegrity.h`). Each install logs the release tag, the asset host (never
+  a path or token), both sizes and both hashes. The SD card update has no release to compare with
+  and keeps the checks the image carries itself.
 - **What the checks protect against.** Downloads use TLS without certificate checks (`setInsecure()`, as in
   upstream CrossPoint; the owner kept it on purpose, 2026-12-12). So a hostile network could pose as the server.
   The board tag, the size check and the SHA-256 check catch a wrong board, a damaged or cut-off download and a
