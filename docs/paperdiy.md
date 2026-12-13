@@ -45,6 +45,9 @@ notes can be closed. Until an item has a result here, treat the behavior it cove
 19. Flash space: after the build, check the app slot size against the partition table (the spec says 81% used, about 1.2 MB left).
 20. Registers: copy the `[PM1] ...` serial line printed once after boot (registers 0x04, 0x05, 0x06, 0x12, 0x48 to 0x4A) into the facts table in the SDK notes, and the `[PWR] power button released after N ms` lines for a click, a 3 s hold and a long hold past the chip's download hold.
 21. Rollback: install an update whose first boot is made to crash (for example a test build that calls `abort()` at the start of `setup()`). The device must come back on the old firmware after the next reset, and a good update must stay.
+22. Download mode recovery: the firmware turns off the PM1's single-click reset and its double-click power-off, so check how to get out of an accidental download mode. Hold the power button for 6 s, then try a click, a double click and another long hold, and note which brings the board back. Also read `BTN_CFG1` in the `[PM1]` line: it should show the long-press field at 4 s (0x18 set).
+23. Long holds during a busy moment: hold the power button for 3 s during a page turn, during a book's first open (indexing) and during File Transfer. Sleep must win each time, and the `[PWR] ... released after N ms` line must show the real time. The chip's own download hold is 4 s, only 1 s after the sleep mark, so a main loop that stalls for a second could let a user reach it.
+24. USB nap details: while sleeping on USB, confirm the screen keeps its page, the wake does not show the boot splash (the nap marks its restart as a power button wake), and charging continues.
 
 ## Controls
 
@@ -100,8 +103,8 @@ Who puts the device to sleep, and what holds it back:
 | What | After | Blocked by | Cap on the block |
 |---|---|---|---|
 | Power button hold | 3 s | nothing (a hold always sleeps) | none |
-| Lock timer (device locked) | 3 min | a running File Transfer, update, or other screen that asks to stay awake | the 3 minutes count from its end, at most 15 min from the lock |
-| Idle timer (device unlocked, no key) | 15 min by default (a setting) | File Transfer running, an update or download, the Wi-Fi list while it scans or connects, a book sync | a File Transfer session ends by itself after 5 min with no request, and after 30 min even if a transfer is still running |
+| Lock timer (device locked) | 3 min | a running File Transfer, update, or other screen that asks to stay awake | the 3 minutes count from its end, and the device sleeps 15 min after the lock at the latest, blocked or not |
+| Idle timer (device unlocked, no key) | 15 min by default (a setting) | File Transfer running, an update or download, the Wi-Fi list while it scans or connects, a book sync | a File Transfer or Calibre session ends by itself after 5 min with no request, after 30 min of one transfer, and after 1 hour in all |
 | Both side keys held 0.65 s | at once | the lock (the combination is hidden while locked) | none (kept from the first version as a spare route) |
 
 The upstream power-button short-press and double-click code in `src/main.cpp` never sees the PaperDIY power
@@ -191,7 +194,8 @@ route on the device for other text, such as a new OPDS server name or a search: 
 2. **File Transfer web page:** open the address shown on the screen and drop files on the
    page. It uploads one file at a time with progress, and lists every file with its state (waiting,
    sending, saved, or failed with the reason). A file that takes longer than 30 s plus its size at
-   4 KB/s is stopped as a timeout, and a failed file can be retried. The device ends a transfer
+   4 KB/s is stopped as a timeout. The page treats a timeout like a lost connection: the files after it in the
+   batch are marked failed too, and every failed file can be retried. The device ends a transfer
    that has kept Wi-Fi on for 30 minutes (`src/network/SyncSession.h`), so a stuck client cannot
    hold the radio on.
 3. **OPDS:** File Transfer > OPDS Browser, for Calibre-Web, Komga, Kavita and similar servers.
@@ -272,7 +276,7 @@ python3 test/test_paperdiy_controls_wiring.py
 node --test test/files_page_keepalive.test.js
 
 # host tests for the update, network and session rules (ctest, from test/)
-ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|SyncSession|SyncStartPolicy|PaperDiyControls"
+ctest --test-dir build/test -R "ReleaseSource|NetworkPolicy|UpdatePolicy|BatteryPolicy|SyncSession|SyncStartPolicy|PaperDiyControls|ImageIntegrity|ReleaseVersion|UpdateLog|HotspotCredentials|UsbWake|ReaderTimings|StatusLed|ProtectedPaths"
 
 # screenshots and the idle timeout end to end (need the simulator builds)
 python3 test/visual/paperdiy/run_visual.py
