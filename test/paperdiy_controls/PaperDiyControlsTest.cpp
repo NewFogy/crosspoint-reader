@@ -115,6 +115,23 @@ TEST(PaperDiyControlsLock, TheCapCountsFromTheLockNotFromTheLastBlock) {
   EXPECT_TRUE(c.step(none(), 15 * MIN, true).sleep);   // ...but not the cap
 }
 
+// "15 minutes at most from the lock" (SPEC-draft.md, R6): the cap holds even when the block ends before it. A block
+// that ends at minute 14 must not buy three more minutes past the cap.
+TEST(PaperDiyControlsLock, ABlockThatEndsLateStillSleepsAtTheCap) {
+  PaperDiyControls c;
+  lock(c, 0);
+  EXPECT_FALSE(c.step(none(), 14 * MIN, true).sleep);              // blocked until minute 14
+  EXPECT_FALSE(c.step(none(), 14 * MIN + 30 * SEC, false).sleep);  // unblocked: the 3 minutes start now
+  EXPECT_TRUE(c.step(none(), 15 * MIN, false).sleep) << "the cap is 15 minutes from the lock, blocked or not";
+}
+
+TEST(PaperDiyControlsLock, WithNoBlockTheCapChangesNothing) {
+  PaperDiyControls c;
+  lock(c, 0);
+  EXPECT_FALSE(c.step(none(), 3 * MIN - 1, false).sleep);
+  EXPECT_TRUE(c.step(none(), 3 * MIN, false).sleep);
+}
+
 TEST(PaperDiyControlsLock, WorksAcrossTheMillisWrap) {
   constexpr unsigned long NEAR_WRAP = static_cast<unsigned long>(-1) - 60 * SEC;
   PaperDiyControls c;
