@@ -20,11 +20,20 @@ sys.path.insert(0, str(ROOT / "scripts" / "flasher"))
 import build_site  # noqa: E402
 
 
-def factory_image(size=0x20000):
-    """A stand-in for a merged image: bootloader magic at 0 and app magic at 0x10000."""
+TAG = b"CROSSPOINT-BOARD-V1:paperdiy;"
+
+
+def factory_image(size=0x20000, tag=TAG, chip=0x0009, table=True):
+    """A stand-in for a merged image: an ESP32-S3 bootloader header at 0 (chip id at byte 12), a
+    partition table at 0x8000 (magic AA 50), an app header at 0x10000 and the board tag in the app."""
     data = bytearray(size)
-    data[0] = 0xE9
-    data[0x10000] = 0xE9
+    for offset in (0, 0x10000):
+        data[offset] = 0xE9
+        data[offset + 12 : offset + 14] = chip.to_bytes(2, "little")
+    if table:
+        data[0x8000:0x8002] = b"\xaa\x50"
+    if tag:
+        data[0x10020 : 0x10020 + len(tag)] = tag
     return bytes(data)
 
 
@@ -62,6 +71,30 @@ class CheckFactoryImageTest(unittest.TestCase):
         data[0x10000] = 0xE9
         with self.assertRaisesRegex(build_site.SiteError, "larger"):
             build_site.check_factory_image(bytes(data))
+
+    def test_refuses_an_image_for_another_chip(self):
+        # ESP32-S3 is chip id 0x0009 (esp_app_format.h, ESP_CHIP_ID_ESP32S3). 0x0005 is the ESP32-C3.
+        with self.assertRaisesRegex(build_site.SiteError, "chip"):
+            build_site.check_factory_image(factory_image(chip=0x0005))
+
+    def test_refuses_an_app_for_another_chip_even_with_a_good_bootloader(self):
+        data = bytearray(factory_image())
+        data[0x10000 + 12 : 0x10000 + 14] = (0x0005).to_bytes(2, "little")
+        with self.assertRaisesRegex(build_site.SiteError, "chip"):
+            build_site.check_factory_image(bytes(data))
+
+    def test_refuses_an_image_with_no_partition_table(self):
+        # The table is at 0x8000 and starts with the magic bytes AA 50 (esp_flash_partitions.h).
+        with self.assertRaisesRegex(build_site.SiteError, "partition table"):
+            build_site.check_factory_image(factory_image(table=False))
+
+    def test_refuses_an_image_with_no_board_tag(self):
+        with self.assertRaisesRegex(build_site.SiteError, "board tag"):
+            build_site.check_factory_image(factory_image(tag=None))
+
+    def test_refuses_an_image_tagged_for_another_board(self):
+        with self.assertRaisesRegex(build_site.SiteError, "board tag"):
+            build_site.check_factory_image(factory_image(tag=b"CROSSPOINT-BOARD-V1:x4;"))
 
     def test_the_smallest_valid_image_is_accepted(self):
         build_site.check_factory_image(factory_image(build_site.MIN_IMAGE_BYTES))
@@ -190,7 +223,7 @@ class WorkflowTest(unittest.TestCase):
         import yaml
 
         data = yaml.safe_load(self.text)
-        self.assertEqual(set(data["jobs"]), {"build", "deploy"})
+        self.assertEqual(set(data["jobs"]), {"build", "attach", "deploy"})
 
     def test_referenced_scripts_exist(self):
         for path in set(re.findall(r"(scripts/[\w./-]+\.py)", self.text)):
