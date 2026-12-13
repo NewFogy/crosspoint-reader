@@ -1,9 +1,11 @@
 #include "WifiSelectionActivity.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
 #include <esp_mac.h>
@@ -13,10 +15,12 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
+#include "util/TextEntryCapability.h"
 
 namespace fui = freeink::ui;
 
@@ -343,7 +347,26 @@ void WifiSelectionActivity::selectNetwork(const int index) {
   }
 }
 
+void WifiSelectionActivity::offerPhoneEntry() {
+  state = WifiSelectionState::NETWORK_LIST;
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_USE_YOUR_PHONE),
+                                                              tr(STR_TYPE_ON_PHONE_BODY));
+  if (!confirmation) {
+    LOG_ERR("WIFI", "OOM: phone entry question");
+    return;
+  }
+  // The hotspot screen shows the network, its password and the page address; the page's Wi-Fi card takes the
+  // password. The Wi-Fi flow that was running ends here; open it again once the network is saved.
+  startActivityForResult(std::move(confirmation), [](const ActivityResult& answer) {
+    if (!answer.isCancelled) activityManager.goToFileTransfer();
+  });
+}
+
 void WifiSelectionActivity::promptPasswordEntry() {
+  if (!text_entry::canTypeOnDevice(BoardConfig::hasHorizontalKeys(), BoardConfig::hasTouch())) {
+    offerPhoneEntry();
+    return;
+  }
   // Show password entry
   state = WifiSelectionState::PASSWORD_ENTRY;
   // Don't allow screen updates while changing activity
@@ -362,6 +385,10 @@ void WifiSelectionActivity::promptPasswordEntry() {
 }
 
 void WifiSelectionActivity::promptHiddenSsid() {
+  if (!text_entry::canTypeOnDevice(BoardConfig::hasHorizontalKeys(), BoardConfig::hasTouch())) {
+    offerPhoneEntry();
+    return;
+  }
   selectedSSID.clear();
   selectedRequiresPassword = true;  // Hidden networks are usually encrypted; empty password still joins open APs
   usedSavedPassword = false;

@@ -129,6 +129,8 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void selectNetwork(int index);
   void promptHiddenSsid();
   void promptPasswordEntry();
+  // Where the device cannot type: offers the hotspot, so the owner can add the network from a phone.
+  void offerPhoneEntry();
   void attemptConnection();
   void checkConnectionStatus();
   bool tryAutoConnectCredential(const WifiCredential& cred);

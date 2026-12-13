@@ -154,6 +154,24 @@ The battery is small, so the radio stays off unless you start a sync.
   over many sessions is UNSOURCED until the first flash (checklist item 16). The only restart
   left is after an installed update.
 
+## Typing and setup from a phone
+
+The PaperDIY has two side keys and no touch, and the on-screen keyboard needs Left and Right keys, so you
+cannot type on the device (`src/util/TextEntryCapability.h`). Anything that needs text is done on the device's
+own web page, from a phone or a computer:
+
+1. Open File Transfer > Create Hotspot. The screen shows the network name, its password and a QR code that
+   joins it, then the page address and a QR code for that.
+2. Join the network from your phone (scan the first QR code), then open the page (scan the second).
+3. The Settings page has Wi-Fi Networks (add your home Wi-Fi and its password), OPDS Servers, CrossPoint Sync
+   (the KOReader sync server, user name and password), and every other setting, including Key flash and
+   Screen orientation. Passwords are never sent back to the page. The Files page renames, moves and deletes files.
+
+If you pick a secured Wi-Fi network on the device, it offers to start the hotspot so you can add the password
+from your phone; save the network there, end the session, and open the screen you wanted again. The pages
+fit a phone (checked at 360 and 390 px wide) and a computer (`test/web_layout_e2e.py`). There is no keyboard
+route on the device for other text, such as a new OPDS server name or a search: use the page.
+
 ## Getting books onto the device
 
 1. **SD card:** copy files to `/books`.
