@@ -133,9 +133,12 @@ The battery is small, so the radio stays off unless you start a sync.
   being prepared or sent, so a long EPUB conversion in the browser does not end the session.
   An open tab with nothing running sends nothing, so it never keeps Wi-Fi on.
   Change the limit with `-DCROSSPOINT_SYNC_IDLE_MS=<milliseconds>`; 0 turns it off.
-- **A low battery asks first.** Below 20% on battery power (not on USB), File Transfer shows
-  "Battery is low" with Cancel first. Confirm to go on. This is the same 20% line that
-  blocks a firmware update, and it applies to every board built from this fork.
+- **A low battery asks first.** Below 20% on battery power (not on USB), every way into Wi-Fi asks
+  "Battery is low" with Cancel first, and the owner may go on: File Transfer (Home), Settings > Connectivity >
+  Wi-Fi Networks, Check for Updates, the OPDS catalog, KOReader sync and sign-in, clock sync, font download,
+  Calibre Connect and the loan time sync in a book. They share `Activity::startWifiSelectionForResult`
+  (`src/activities/Activity.cpp`). This is the same 20% line that blocks a firmware update, and it applies to
+  every board built from this fork. Create Hotspot is covered by the File Transfer question.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or

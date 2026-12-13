@@ -1673,13 +1673,7 @@ bool EpubReaderActivity::handleLoadFailure() {
 }
 
 void EpubReaderActivity::beginLoanTimeSync() {
-  auto wifi = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput);
-  if (!wifi) {
-    LOG_ERR("ERS", "OOM: Wi-Fi selection for loan time sync");
-    finish();
-    return;
-  }
-  startActivityForResult(std::move(wifi), [this](const ActivityResult& result) {
+  startWifiSelectionForResult([this](const ActivityResult& result) {
     if (result.isCancelled || WiFi.status() != WL_CONNECTED) {
       finish();
       return;

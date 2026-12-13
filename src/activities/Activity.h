@@ -60,6 +60,12 @@ class Activity {
   // Note: requestUpdate() will be invoked automatically once resultHandler finishes
   void startActivityForResult(std::unique_ptr<Activity>&& activity, ActivityResultHandler resultHandler);
 
+  // Opens the Wi-Fi network screen and passes its result to `handler`, like startActivityForResult.
+  // Wi-Fi drains a small battery fast, so below the line in network/SyncStartPolicy.h (on battery
+  // power) it asks first and lets the owner go on. If the owner says no, `handler` gets a cancelled
+  // result, exactly as if they had backed out of the Wi-Fi screen.
+  void startWifiSelectionForResult(ActivityResultHandler handler, bool autoConnect = true);
+
   // Set the result to be passed back to the previous activity when this activity finishes
   void setResult(ActivityResult&& result);
 

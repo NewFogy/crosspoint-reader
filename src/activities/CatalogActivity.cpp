@@ -54,15 +54,9 @@ void CatalogActivity::checkAndConnectWifi() {
 }
 
 void CatalogActivity::launchWifiSelection() {
-  auto wifi = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput);
-  if (!wifi) {
-    LOG_ERR("CAT", "OOM: Wi-Fi selection");
-    fail(StrId::STR_MEMORY_ERROR);
-    return;
-  }
   state = State::WIFI_SELECTION;
   requestUpdate();
-  startActivityForResult(std::move(wifi), [this](const ActivityResult& result) {
+  startWifiSelectionForResult([this](const ActivityResult& result) {
     if (result.isCancelled)
       wifiSelectionCancelled();
     else
