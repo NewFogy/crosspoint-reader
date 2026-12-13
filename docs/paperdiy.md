@@ -163,6 +163,10 @@ The battery is small, so the radio stays off unless you start a sync.
   The PaperDIY turns that off (`CROSSPOINT_NO_CROSS_ORIGIN`, `src/network/CorsPolicy.h`), so a page open in your
   phone's browser cannot read your files or settings through the device. The device's own pages, WebDAV
   clients and curl are not affected. Web apps from other sites that used the upstream API will not work.
+- **The Bluetooth page turner is off until you turn it on.** It is not Wi-Fi, but it is a radio too. A fresh
+  settings file has it off (`lib/BlePageTurner`, `Config::enabled`). Only that module can start the Bluetooth stack
+  (`test/test_radio_policy_guard.py` checks it), it stops looking for a remote after 30 s with no connection,
+  and sleep stops it first (`bleturner::beforeSleep` in `src/main.cpp`). Turn it on in Settings > Bluetooth Page Turner.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or
