@@ -202,7 +202,7 @@ jobs:
         with:
           repository: NewFogy/crosspoint-simulator
           # A commit on feat/paperdiy. Move it when the simulator changes (docs/paperdiy.md, Desktop simulator).
-          ref: 947d171c7e1712ae782aad74d3aa89b747e71c35
+          ref: 6242edb577fe5d22d106b2e439ee82a9aef7c96e
           path: crosspoint-simulator
 
       - name: Install SDL2 and OpenSSL headers
