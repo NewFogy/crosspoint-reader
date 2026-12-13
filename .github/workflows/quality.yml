@@ -95,6 +95,9 @@ jobs:
       - name: The radio only comes on from the owner's screens
         run: python3 test/test_radio_policy_guard.py
 
+      - name: Actions and the simulator are pinned to commits
+        run: python3 test/test_workflow_pins.py
+
       - name: Remote button input
         run: python3 test/test_remote_button_input.py
 
