@@ -87,4 +87,20 @@ inline Verdict check(const bool stateChanging, std::string_view host, std::strin
   return Verdict::Allow;
 }
 
+// An Origin header for a page the device itself served: "http://" and a device host, nothing after it.
+inline bool isDeviceOrigin(std::string_view origin) {
+  constexpr std::string_view scheme = "http://";
+  if (origin.size() <= scheme.size() || !detail::sameText(origin.substr(0, scheme.size()), scheme)) return false;
+  const std::string_view host = origin.substr(scheme.size());
+  return host.find('/') == std::string_view::npos && isDeviceHost(host);
+}
+
+// The WebSocket library calls its header validator once per header, in any order, so a handshake is judged by
+// its Host and Origin lines alone. Every other header passes.
+inline bool handshakeHeaderAllowed(std::string_view name, std::string_view value) {
+  if (detail::sameText(name, "Host")) return isDeviceHost(value);
+  if (detail::sameText(name, "Origin")) return isDeviceOrigin(value);
+  return true;
+}
+
 }  // namespace request_origin
