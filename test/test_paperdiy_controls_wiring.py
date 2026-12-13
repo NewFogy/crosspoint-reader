@@ -139,7 +139,7 @@ class KeyFlashSetting(unittest.TestCase):
         settings = read("src/SettingsList.cpp")
         helper = re.search(r"static void emitBoardSettings\(.*?\n\}", settings, re.DOTALL).group(0)
         paperdiy_branch = helper.split("isPaperDiy()", 1)[1].split("return;", 1)[0]
-        self.assertRegex(paperdiy_branch, r"STR_KEY_FLASH.*paperDiyKeyFlash.*STR_CAT_CONTROLS")
+        self.assertRegex(paperdiy_branch, re.compile(r"STR_KEY_FLASH.*paperDiyKeyFlash.*STR_CAT_CONTROLS", re.DOTALL))
         self.assertNotIn("paperDiyKeyFlash", settings.replace(helper, ""))
 
     def test_the_runtime_passes_it_to_the_rules_every_frame(self):

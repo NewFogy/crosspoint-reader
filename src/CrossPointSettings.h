@@ -325,6 +325,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t paperDiyPowerTop = PAPERDIY_FLIPPED;
   // PaperDIY only. Trades the two side keys once more, if they turn out to be wired the other way.
   uint8_t paperDiyReverseKeys = 0;
+  // PaperDIY only. 1 = the status LED flashes once for each accepted key press (SPEC-draft.md, R6).
+  uint8_t paperDiyKeyFlash = 1;
   // Front button remap (logical -> hardware)
   // Used by MappedInputManager to translate logical buttons into physical front buttons.
   uint8_t frontButtonBack = FRONT_HW_BACK;

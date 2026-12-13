@@ -43,6 +43,7 @@ bool paperDiyControlsStep(HalGPIO& gpio, const unsigned long nowMs, const bool s
   static controls::PaperDiyControls rules;
 
   applyOrientation(gpio);
+  rules.setKeyFlashEnabled(SETTINGS.paperDiyKeyFlash != 0);
 
   controls::ControlsInput in;
   in.powerClicked = gpio.wasPowerClicked();

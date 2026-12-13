@@ -16,6 +16,8 @@ static void emitBoardSettings(const Emit& emit) {
                            StrId::STR_CAT_DISPLAY));
     emit(SettingInfo::Toggle(StrId::STR_REVERSE_SIDE_KEYS, &CrossPointSettings::paperDiyReverseKeys,
                              "paperDiyReverseKeys", StrId::STR_CAT_CONTROLS));
+    emit(SettingInfo::Toggle(StrId::STR_KEY_FLASH, &CrossPointSettings::paperDiyKeyFlash, "paperDiyKeyFlash",
+                             StrId::STR_CAT_CONTROLS));
     return;
   }
   if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());

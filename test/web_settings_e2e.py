@@ -58,61 +58,80 @@ class Device:
     def _keep_alive(self):
         while not self.stop.wait(1.0):
             try:
-                self
-  .get("/api/status") except(urllib.error.URLError, OSError, TimeoutError)
-      : pass
+                self.get("/api/status")
+            except (urllib.error.URLError, OSError, TimeoutError):
+                pass
 
-        def log_text(self)
-      : self.log.flush() return self.log_path.read_text(errors = "replace")
+    def log_text(self):
+        self.log.flush()
+        return self.log_path.read_text(errors="replace")
 
-            def wait_until_serving(self, timeout = 60)
-      : deadline = time.monotonic() + timeout while time.monotonic() < deadline : try:
-    if self
-      .get("/api/status")[0] == 200
-          : self.keepalive.start() return True except(urllib.error.URLError, OSError, TimeoutError)
-          : pass if self.process.poll() is not None
-          : return False time.sleep(0.2) return False
+    def wait_until_serving(self, timeout=60):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                if self.get("/api/status")[0] == 200:
+                    self.keepalive.start()
+                    return True
+            except (urllib.error.URLError, OSError, TimeoutError):
+                pass
+            if self.process.poll() is not None:
+                return False
+            time.sleep(0.2)
+        return False
 
-            def request(self, path, data = None, content_type = "application/json")
-          : body = None if data is None else(data if isinstance (data, bytes) else json.dumps(data).encode()) req =
-          urllib.request
-              .Request(f "http://127.0.0.1:{PORT}{path}", data = body,
-                       method = "GET" if body is None else "POST") if body is not None
-          : req.add_header("Content-Type", content_type) try
-          : with urllib
-        .request.urlopen(req, timeout = 5) as response : return response.status,
-            self._text(response) except urllib.error.HTTPError as error : return error.code,
-            self._text(error)
+    def request(self, path, data=None, content_type="application/json"):
+        body = None if data is None else (data if isinstance(data, bytes) else json.dumps(data).encode())
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", data=body, method="GET" if body is None else "POST")
+        if body is not None:
+            req.add_header("Content-Type", content_type)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as response:
+                return response.status, self._text(response)
+        except urllib.error.HTTPError as error:
+            return error.code, self._text(error)
 
-                @staticmethod def _text(response)
-            : raw = response.read() if response.headers.get("Content-Encoding") == "gzip"
-            : #the pages are stored compressed raw = gzip.decompress(raw) return raw
-                                                         .decode(errors = "replace")
+    @staticmethod
+    def _text(response):
+        raw = response.read()
+        if response.headers.get("Content-Encoding") == "gzip":  # the pages are stored compressed
+            raw = gzip.decompress(raw)
+        return raw.decode(errors="replace")
 
-                                                             def get(self, path)
-            : return self.request(path)
+    def get(self, path):
+        return self.request(path)
 
-                  def close(self)
-            : self.stop.set() if self.process.poll() is None : self.process.terminate() try : self
-          .process.wait(timeout = 5) except subprocess.TimeoutExpired : self.process.kill() self.log.close() if self
-                                                                            .dir
-              : self.dir.cleanup()
+    def close(self):
+        self.stop.set()
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        self.log.close()
+        if self.dir:
+            self.dir.cleanup()
 
-                    @unittest.skipUnless(
-                                 binary_path().is_file(),
-                                 "build env:simulator_paperdiy_idle first") class WebSettingsE2E(unittest.TestCase)
-              : @classmethod def setUpClass(cls)
-              : cls.device = Device() if not cls.device.wait_until_serving()
-              : output = cls.device.log_text()[-1500:] cls.device
-                             .close() raise AssertionError("the web server did not come up\n" + output)
 
-                                 @classmethod def tearDownClass(cls)
-              : cls.device.close()
+@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+class WebSettingsE2E(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.device = Device()
+        if not cls.device.wait_until_serving():
+            output = cls.device.log_text()[-1500:]
+            cls.device.close()
+            raise AssertionError("the web server did not come up\n" + output)
 
-                    def settings(self)
-              : status,
-                body = self.device.get("/api/settings") self.assertEqual(status, 200, body[:300]) return {item["key"]: item for item in json.loads(body)
-          }
+    @classmethod
+    def tearDownClass(cls):
+        cls.device.close()
+
+    def settings(self):
+        status, body = self.device.get("/api/settings")
+        self.assertEqual(status, 200, body[:300])
+        return {item["key"]: item for item in json.loads(body)}
 
     def test_the_pages_are_served(self):
         for path in ("/", "/settings"):
@@ -138,7 +157,7 @@ class Device:
         self.assertEqual(status, 200)
 
     def test_the_screen_orientation_applies_at_once(self):
-#Turning the setting from the page must turn the panel, as the on - device row does.
+        # Turning the setting from the page must turn the panel, as the on-device row does.
         self.device.request("/api/settings", {"paperDiyPowerTop": 0})
         deadline = time.monotonic() + 5
         turns = []
