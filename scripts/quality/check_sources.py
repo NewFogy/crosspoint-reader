@@ -26,6 +26,7 @@ DEFAULT_FILES = (
     "freeink-sdk/libs/hardware/BoardPaperDIY/include/BoardPaperDIYPins.h",
     "lib/hal/UsbWake.h",
     "src/activities/reader/ReaderTimings.h",
+    "src/network/BatteryPolicy.h",
     "src/util/ControlTimings.h",
     "src/util/LedSequencer.h",
 )

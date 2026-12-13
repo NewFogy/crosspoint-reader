@@ -1,5 +1,7 @@
 #pragma once
 
+#include "BatteryPolicy.h"
+
 // When a firmware update may be installed. Writing the image takes several
 // minutes of Wi-Fi and flash writes, so a nearly flat battery must not start it.
 // External power overrides the limit. An unreadable battery is not a low one
@@ -7,7 +9,7 @@
 
 namespace update_policy {
 
-constexpr int MIN_BATTERY_PERCENT = 20;
+constexpr int MIN_BATTERY_PERCENT = battery_policy::LOW_BATTERY_PERCENT;
 
 enum class Verdict { Allowed, BatteryTooLow };
 

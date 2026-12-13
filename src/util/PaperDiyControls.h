@@ -58,8 +58,8 @@ class PaperDiyControls {
  private:
   void toggleLock(unsigned long nowMs) {
     locked_ = !locked_;
-    lockedAtMs_ = nowMs;
-    lockStartMs_ = nowMs;
+    lastUnblockedMs_ = nowMs;
+    lockedSinceMs_ = nowMs;
   }
 
   // While a transfer runs the lock clock waits, so the 3 minutes count from its end.
@@ -68,10 +68,10 @@ class PaperDiyControls {
   bool lockSleepDue(unsigned long nowMs, bool blocked) {
     if (!locked_) return false;
     if (blocked) {
-      lockedAtMs_ = nowMs;
-      return nowMs - lockStartMs_ >= LOCK_BLOCK_CAP_MS;
+      lastUnblockedMs_ = nowMs;
+      return nowMs - lockedSinceMs_ >= LOCK_BLOCK_CAP_MS;
     }
-    return nowMs - lockedAtMs_ >= LOCK_SLEEP_MS;
+    return nowMs - lastUnblockedMs_ >= LOCK_SLEEP_MS;
   }
 
   void playKeyPatterns(const ControlsInput& in, unsigned long nowMs) {
@@ -87,8 +87,8 @@ class PaperDiyControls {
   LedSequencer led_;
   bool locked_ = false;
   bool keyFlash_ = true;
-  unsigned long lockedAtMs_ = 0;
-  unsigned long lockStartMs_ = 0;
+  unsigned long lastUnblockedMs_ = 0;  // the last frame the lock sleep clock was not held back
+  unsigned long lockedSinceMs_ = 0;    // when the lock was last turned on
 };
 
 }  // namespace controls

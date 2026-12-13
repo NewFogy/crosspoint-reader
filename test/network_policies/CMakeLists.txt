@@ -22,6 +22,8 @@ add_policy_test(NetworkPolicyExplicitOnTest NetworkPolicyTest.cpp
 
 add_policy_test(UpdatePolicyTest UpdatePolicyTest.cpp)
 
+add_policy_test(BatteryPolicyTest BatteryPolicyTest.cpp)
+
 add_policy_test(ReleaseVersionTest ReleaseVersionTest.cpp)
 
 add_policy_test(UpdateLogTest UpdateLogTest.cpp)

@@ -57,41 +57,40 @@ class LedSequencer {
   static constexpr std::array<Segment, 1> TICK = {{{true, 60}}};
   static constexpr std::array<Segment, 1> NOTCH = {{{false, 150}}};
 
-  // Walks the segments of one pattern. True while elapsed time is still inside them.
-  template <size_t N>
-  static bool walk(const std::array<Segment, N>& segments, uint32_t elapsed, bool* level) {
-    for (const Segment& segment : segments) {
-      if (elapsed < segment.durationMs) {
-        *level = segment.on;
-        return true;
-      }
-      elapsed -= segment.durationMs;
-    }
-    return false;
-  }
-
-  // True while a one-shot is running; `level` then holds what it asks for.
-  bool playing(uint32_t nowMs, bool* level) {
-    const uint32_t elapsed = nowMs - startMs_;
-    bool running = false;
-    switch (pattern_) {
+  // The segments of a pattern, found by looking it up (None has none).
+  struct Shot {
+    const Segment* segments;
+    size_t count;
+  };
+  static constexpr Shot shotFor(LedPattern pattern) {
+    switch (pattern) {
       case LedPattern::Flash:
-        running = walk(FLASH, elapsed, level);
-        break;
+        return {FLASH.data(), FLASH.size()};
       case LedPattern::DoubleFlash:
-        running = walk(DOUBLE_FLASH, elapsed, level);
-        break;
+        return {DOUBLE_FLASH.data(), DOUBLE_FLASH.size()};
       case LedPattern::Tick:
-        running = walk(TICK, elapsed, level);
-        break;
+        return {TICK.data(), TICK.size()};
       case LedPattern::Notch:
-        running = walk(NOTCH, elapsed, level);
-        break;
+        return {NOTCH.data(), NOTCH.size()};
       case LedPattern::None:
         break;
     }
-    if (!running) pattern_ = LedPattern::None;  // forget a finished pattern for good
-    return running;
+    return {nullptr, 0};
+  }
+
+  // True while a one-shot is running; `level` then holds what it asks for. A finished pattern is forgotten.
+  bool playing(uint32_t nowMs, bool* level) {
+    uint32_t elapsed = nowMs - startMs_;
+    const Shot shot = shotFor(pattern_);
+    for (size_t i = 0; i < shot.count; ++i) {
+      if (elapsed < shot.segments[i].durationMs) {
+        *level = shot.segments[i].on;
+        return true;
+      }
+      elapsed -= shot.segments[i].durationMs;
+    }
+    pattern_ = LedPattern::None;
+    return false;
   }
 
   LedPattern pattern_ = LedPattern::None;

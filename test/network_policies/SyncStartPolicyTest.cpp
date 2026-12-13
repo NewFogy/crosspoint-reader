@@ -2,7 +2,6 @@
 #include <gtest/gtest.h>
 
 #include "network/SyncStartPolicy.h"
-#include "network/UpdatePolicy.h"
 
 using sync_start_policy::Advice;
 using sync_start_policy::adviceFor;
@@ -27,12 +26,6 @@ TEST(SyncStartPolicy, UsbPowerNeverAsks) {
 TEST(SyncStartPolicy, AnUnreadableBatteryIsNotALowOne) {
   EXPECT_EQ(adviceFor(false, 0, false), Advice::Start);
   EXPECT_EQ(adviceFor(false, 5, false), Advice::Start);
-}
-
-TEST(SyncStartPolicy, UsesTheSameLineAsUpdates) {
-  // One number for "low", so a sync warning and an update refusal never disagree.
-  EXPECT_EQ(sync_start_policy::WARN_BELOW_PERCENT, update_policy::MIN_BATTERY_PERCENT);
-  EXPECT_EQ(sync_start_policy::WARN_BELOW_PERCENT, 20);
 }
 
 TEST(SyncStartPolicy, IsUsableAtCompileTime) {

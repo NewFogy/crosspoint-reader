@@ -4,10 +4,6 @@
 
 // EXPECT_LEAVES is set by CMake for each build variant.
 TEST(SleepPolicy, LeavingTheScreenAloneFollowsTheBuildFlag) {
-  EXPECT_EQ(sleep_policy::leavesScreenAsItIs(), static_cast<bool>(EXPECT_LEAVES));
-}
-
-TEST(SleepPolicy, DecidesAtCompileTime) {
-  constexpr bool leaves = sleep_policy::leavesScreenAsItIs();
-  EXPECT_EQ(leaves, static_cast<bool>(EXPECT_LEAVES));
+  constexpr bool value = sleep_policy::leavesScreenAsItIs();  // also proves it can be decided at compile time
+  EXPECT_EQ(value, static_cast<bool>(EXPECT_LEAVES));
 }

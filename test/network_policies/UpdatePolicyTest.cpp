@@ -6,8 +6,6 @@ using update_policy::canInstall;
 using update_policy::MIN_BATTERY_PERCENT;
 using update_policy::Verdict;
 
-TEST(UpdatePolicy, LimitIsTwentyPercent) { EXPECT_EQ(MIN_BATTERY_PERCENT, 20); }
-
 TEST(UpdatePolicy, LowBatteryOnBatteryIsRefused) {
   EXPECT_EQ(canInstall(true, 19, false), Verdict::BatteryTooLow);
   EXPECT_EQ(canInstall(true, 0, false), Verdict::BatteryTooLow);
