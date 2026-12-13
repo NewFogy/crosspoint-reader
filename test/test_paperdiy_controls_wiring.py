@@ -486,7 +486,8 @@ class SessionActivityStartsAtTheSessionStart(unittest.TestCase):
     def test_the_server_marks_activity_when_it_starts(self):
         text = read("src/network/CrossPointWebServer.cpp")
         body = text.split("void CrossPointWebServer::begin(GfxRenderer& renderer) {", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn("noteActivity();", body.split("server->begin();", 1)[0])
+        # At the function's own indentation: the middleware lambdas above call it too, at a deeper one.
+        self.assertIn("\n  noteActivity();", body.split("server->begin();", 1)[0])
 
 
 if __name__ == "__main__":
