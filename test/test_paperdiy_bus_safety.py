@@ -58,6 +58,15 @@ class TheLockIsOnForThePaperDiy(unittest.TestCase):
         text = (INCLUDE / "PaperDiyBoard.h").read_text(encoding="utf-8")
         self.assertIn("enableI2cBusLock()", text.split("inline bool ensureBooted()", 1)[1])
 
+    def test_bring_up_itself_is_one_locked_unit(self):
+        # ensureBooted() is called by the main task (power button, LED) and by the render task (battery reads), and
+        # its state (what is done, the one-time LED clear, the log schedule) is plain data. The lock is recursive,
+        # so taking it around the whole function is safe.
+        text = (INCLUDE / "PaperDiyBoard.h").read_text(encoding="utf-8")
+        body = text.split("inline bool ensureBooted() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("const I2cBusLock lock;", body)
+        self.assertLess(body.index("const I2cBusLock lock;"), body.index("bringUpState()"))
+
 
 if __name__ == "__main__":
     unittest.main()
