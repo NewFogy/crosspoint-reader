@@ -13,14 +13,19 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CALL = re.compile(r"WiFi\.begin\(|WiFi\.mode\(WIFI_(?:STA|AP)")
+CALL = re.compile(
+    r"WiFi\.begin\(|WiFi\.mode\(WIFI_(?:STA|AP)|WiFi\.softAP\(|WiFi\.reconnect\(|WiFi\.scanNetworks\(|"
+    r"esp_wifi_start\(|esp_wifi_init\("
+)
 
-# file -> why it may turn the radio on
+# file -> why it may turn the radio on (each is reachable only from a screen the owner opened, unless it says otherwise)
 ALLOWED = {
     "src/activities/network/CrossPointWebServerActivity.cpp": "File Transfer: the owner opened it (hotspot or join)",
     "src/activities/network/WifiSelectionActivity.cpp": "the Wi-Fi list: the owner opened a screen that needs the network",
     "src/activities/settings/FontDownloadActivity.cpp": "font download screen",
     "src/activities/settings/OtaUpdateActivity.cpp": "update screen",
+    "freeink-sdk/libs/network/NearbyTransfer/src/NearbyTransfer.cpp": "an SDK library this firmware does not use "
+    "(test_nothing_uses_the_nearby_transfer_library keeps it that way)",
     "src/main.cpp": "the sleep-time join (compiled out of the paperdiy builds by CROSSPOINT_NO_BACKGROUND_NETWORK) "
     "and the silent restart into Join Network",
 }
@@ -28,7 +33,7 @@ ALLOWED = {
 
 def callers():
     found = {}
-    for folder in ("src", "lib"):
+    for folder in ("src", "lib", "freeink-sdk/libs"):
         for path in (ROOT / folder).rglob("*"):
             if path.suffix not in (".cpp", ".h") or ".generated" in path.name:
                 continue
@@ -46,6 +51,22 @@ class RadioStaysUnderTheOwnersControl(unittest.TestCase):
     def test_the_list_has_no_stale_entries(self):
         stale = sorted(set(ALLOWED) - set(callers()))
         self.assertEqual(stale, [], "these files no longer turn Wi-Fi on; remove them from ALLOWED")
+
+    def test_nothing_uses_the_nearby_transfer_library(self):
+        # It switches Wi-Fi on by itself; it is allowed above only because no code of ours reaches it.
+        users = []
+        for folder in ("src", "lib"):
+            for path in (ROOT / folder).rglob("*"):
+                if path.suffix in (".cpp", ".h") and "NearbyTransfer" in path.read_text(encoding="utf-8", errors="replace"):
+                    users.append(str(path.relative_to(ROOT)))
+        self.assertEqual(users, [])
+
+    def test_the_serial_test_hooks_are_not_in_a_paperdiy_build(self):
+        # CROSSPOINT_SERIAL_TEST_HOOKS adds a serial command that starts Wi-Fi (src/main.cpp, CMD:WIFI).
+        policy = (ROOT / "platformio.ini").read_text(encoding="utf-8")
+        for env in re.findall(r"^\[env:(paperdiy[\w-]*)\]", policy, re.MULTILINE):
+            section = policy.split(f"[env:{env}]", 1)[1].split("\n[", 1)[0]
+            self.assertNotIn("CROSSPOINT_SERIAL_TEST_HOOKS", section, env)
 
     def test_the_sleep_time_join_asks_the_policy_first(self):
         main = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
