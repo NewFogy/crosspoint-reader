@@ -43,6 +43,7 @@ class ReleaseJsonParser {
     ASSET_DIGEST,
   };
 
+  static LastKey assetKey(const char* key, size_t len);
   static void sOnKey(void* ctx, const char* key, size_t len);
   static void sOnString(void* ctx, const char* value, size_t len);
   static void sOnNumber(void* ctx, const char* value, size_t len);

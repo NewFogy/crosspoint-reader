@@ -6,6 +6,7 @@ class OtaUpdater {
   bool updateAvailable = false;
   std::string latestVersion;
   std::string otaUrl;
+  std::string latestDigest;  // GitHub's "sha256:<hex>" for the firmware asset, or empty
   size_t otaSize = 0;
   size_t processedSize = 0;
   size_t totalSize = 0;
@@ -22,6 +23,7 @@ class OtaUpdater {
     INTERNAL_UPDATE_ERROR,
     OOM_ERROR,
     WRONG_DEVICE_ERROR,
+    INTEGRITY_ERROR,  // size or SHA-256 differs from the release (see ImageIntegrity.h)
   };
 
   size_t getProcessedSize() const { return processedSize; }

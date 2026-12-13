@@ -20,6 +20,22 @@ ReleaseJsonParser::ReleaseJsonParser()
   reset();
 }
 
+// Which asset field a key names; NONE for any other.
+ReleaseJsonParser::LastKey ReleaseJsonParser::assetKey(const char* key, size_t len) {
+  struct Entry {
+    const char* name;
+    LastKey id;
+  };
+  static const Entry ENTRIES[] = {{"name", LastKey::ASSET_NAME},
+                                  {"browser_download_url", LastKey::ASSET_URL},
+                                  {"size", LastKey::ASSET_SIZE},
+                                  {"digest", LastKey::ASSET_DIGEST}};
+  for (const Entry& entry : ENTRIES) {
+    if (strlen(entry.name) == len && memcmp(key, entry.name, len) == 0) return entry.id;
+  }
+  return LastKey::NONE;
+}
+
 void ReleaseJsonParser::setFirmwareAssetName(const char* name) {
   safeCopy(firmwareAssetName, sizeof(firmwareAssetName), name, strlen(name));
 }
@@ -82,16 +98,7 @@ void ReleaseJsonParser::sOnKey(void* ctx, const char* key, size_t len) {
       break;
     case Position::IN_ASSET_OBJECT:
       if (self->assetDepth == 1) {
-        if (len == 4 && memcmp(key, "name", 4) == 0)
-          self->lastKey = LastKey::ASSET_NAME;
-        else if (len == 20 && memcmp(key, "browser_download_url", 20) == 0)
-          self->lastKey = LastKey::ASSET_URL;
-        else if (len == 4 && memcmp(key, "size", 4) == 0)
-          self->lastKey = LastKey::ASSET_SIZE;
-        else if (len == 6 && memcmp(key, "digest", 6) == 0)
-          self->lastKey = LastKey::ASSET_DIGEST;
-        else
-          self->lastKey = LastKey::NONE;
+        self->lastKey = assetKey(key, len);
       }
       break;
     default:

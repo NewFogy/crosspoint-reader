@@ -9,6 +9,7 @@
 #include <Memory.h>
 #include <ReleaseJsonParser.h>
 #include <esp_ota_ops.h>
+#include <mbedtls/sha256.h>
 // clang-format on
 
 #include <algorithm>
@@ -17,11 +18,64 @@
 
 #include "FirmwareBoardTag.h"
 #include "FirmwareFlasher.h"
+#include "ImageIntegrity.h"
 #include "ReleaseSource.h"
 #include "ReleaseVersion.h"
+#include "UpdateLog.h"
 
 namespace {
 constexpr const char* latestReleaseUrl = release_source::LATEST_RELEASE_URL;
+}  // namespace
+
+namespace {
+
+// A running SHA-256 that frees itself on every way out of installUpdate().
+class Sha256Stream {
+ public:
+  Sha256Stream() {
+    mbedtls_sha256_init(&ctx);
+    mbedtls_sha256_starts(&ctx, /*is224=*/0);
+  }
+  ~Sha256Stream() { mbedtls_sha256_free(&ctx); }
+  Sha256Stream(const Sha256Stream&) = delete;
+  Sha256Stream& operator=(const Sha256Stream&) = delete;
+  void update(const uint8_t* data, size_t len) { mbedtls_sha256_update(&ctx, data, len); }
+  void finish(uint8_t out[image_integrity::DIGEST_BYTES]) { mbedtls_sha256_finish(&ctx, out); }
+
+ private:
+  mbedtls_sha256_context ctx;
+};
+
+// Fire the callback only on whole-percent change. Per-chunk updates wake the
+// render task, whose framebuffer work contends with TLS on the internal arena,
+// and e-ink can't repaint faster than a percent tick anyway.
+void reportPercent(size_t processed, size_t total, int& lastReportedPct, OtaUpdater::ProgressCallback onProgress,
+                   void* ctx) {
+  if (!onProgress || total == 0) return;
+  const int pct = static_cast<int>(static_cast<uint64_t>(processed) * 100 / total);
+  if (pct == lastReportedPct) return;
+  lastReportedPct = pct;
+  onProgress(ctx);
+}
+
+// Compares the streamed image with what the release lists, and logs both sides. The log never
+// carries a URL path, query or token (UpdateLog.h).
+bool imageMatchesRelease(const std::string& listedDigest, size_t listedSize, size_t received, size_t slotSize,
+                         Sha256Stream& sha) {
+  image_integrity::Expectation want;
+  want.size = listedSize;
+  want.hasDigest = image_integrity::parseDigest(listedDigest.c_str(), want.digest);
+  uint8_t computed[image_integrity::DIGEST_BYTES];
+  sha.finish(computed);
+  char computedText[65];
+  update_log::formatDigest(computed, computedText);
+  const auto verdict = image_integrity::verify(want, received, slotSize, computed, image_integrity::REQUIRE_DIGEST);
+  LOG_INF("OTA", "image check: %s; size listed=%u received=%u slot=%u; sha256 listed=%s computed=%s",
+          image_integrity::describe(verdict), static_cast<unsigned>(listedSize), static_cast<unsigned>(received),
+          static_cast<unsigned>(slotSize), listedDigest.empty() ? "(none)" : listedDigest.c_str(), computedText);
+  return verdict == image_integrity::Verdict::Ok;
+}
+
 }  // namespace
 
 OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
@@ -86,6 +140,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
 
   latestVersion = releaseParser.getTagName();
   otaUrl = releaseParser.getFirmwareUrl();
+  latestDigest = releaseParser.getFirmwareDigest();
   otaSize = releaseParser.getFirmwareSize();
   totalSize = otaSize;
   updateAvailable = true;
@@ -131,6 +186,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return INTERNAL_UPDATE_ERROR;
   }
 
+  char host[64];
+  update_log::hostOf(otaUrl.c_str(), host, sizeof(host));
+  LOG_INF("OTA", "installing tag=%s asset-host=%s listed-size=%u board=%.*s", latestVersion.c_str(), host,
+          static_cast<unsigned>(otaSize), static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
+
+  Sha256Stream sha;
   processedSize = 0;
   int lastReportedPct = -1;
   bool flashOk = true;
@@ -164,6 +225,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
       }
     }
     tagScanner.feed(data, len);
+    sha.update(data, len);
     if (tagScanner.mismatch()) {
       LOG_ERR("OTA", "wrong board: image=%s device=%.*s", tagScanner.foundName(),
               static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
@@ -174,16 +236,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
       return false;  // abort the transfer
     }
     processedSize += len;
-    // Fire the callback only on whole-percent change. Per-chunk updates wake the
-    // render task, whose framebuffer work contends with TLS on the internal arena,
-    // and e-ink can't repaint faster than a percent tick anyway.
-    if (onProgress && totalSize > 0) {
-      const int pct = static_cast<int>(static_cast<uint64_t>(processedSize) * 100 / totalSize);
-      if (pct != lastReportedPct) {
-        lastReportedPct = pct;
-        onProgress(ctx);
-      }
-    }
+    reportPercent(processedSize, totalSize, lastReportedPct, onProgress, ctx);
     return true;
   });
 
@@ -198,6 +251,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     LOG_ERR("OTA", "Firmware install failed (%s)", flashOk ? "download" : "flash write");
     esp_ota_abort(otaHandle);
     return flashOk ? HTTP_ERROR : INTERNAL_UPDATE_ERROR;
+  }
+
+  if (!imageMatchesRelease(latestDigest, otaSize, processedSize, updatePartition->size, sha)) {
+    LOG_ERR("OTA", "Firmware install aborted: the image does not match its release");
+    esp_ota_abort(otaHandle);
+    return INTEGRITY_ERROR;
   }
 
   esp_err = esp_ota_end(otaHandle);  // verifies the written image
