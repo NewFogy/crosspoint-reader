@@ -246,12 +246,23 @@ class ReaderQuickFlip(unittest.TestCase):
         self.assertIn("toggleFlipScreen()", row[2])
 
     def test_the_result_handler_leaves_it_to_the_menu(self):
-        # Both menus flip in place, so the confirm handler must not treat it as a leaf action.
-        helper = re.search(r"static bool isHandledInPlace\(.*?\n\}", self.reader, re.DOTALL)
-        self.assertIsNotNone(helper)
-        self.assertIn("MA::FLIP_SCREEN", helper.group(0))
-        confirm = self.reader.split("void EpubReaderActivity::onReaderMenuConfirm", 1)[1]
-        self.assertTrue(confirm.lstrip().split("{", 1)[1].lstrip().startswith("if (isHandledInPlace(action)) return;"))
+        # Both menus flip in place, so the confirm handler must list it with the other in-place actions
+        # (a no-op case) and must not treat it as a leaf action that closes the menu.
+        confirm = self.reader.split("void EpubReaderActivity::onReaderMenuConfirm", 1)[1].split("\nunsigned long ", 1)[0]
+        group = re.search(r"((?:\s*case EpubReaderMenuActivity::MenuAction::\w+:)+)\s*(?://[^\n]*\s*)*break;", confirm)
+        in_place = [m for m in re.finditer(r"((?:case EpubReaderMenuActivity::MenuAction::\w+:\s*)+)(?://[^\n]*\s*)*break;", confirm)]
+        self.assertTrue(any("FLIP_SCREEN" in m.group(1) and "NIGHT_MODE" in m.group(1) for m in in_place))
+        self.assertIsNotNone(group)
+
+    def test_the_two_override_markers_name_a_reason(self):
+        # The complexity gate accepts "complexity-allow: <reason>"; the owner approved it for these two
+        # upstream functions only (a Flip screen case in the menu switches, the PaperDIY hook in the main loop).
+        for source, anchor in (("src/activities/reader/EpubReaderActivity.cpp", "void EpubReaderActivity::onReaderMenuConfirm"),
+                               ("src/activities/reader/EpubReaderActivity.cpp", "void EpubReaderActivity::activateMoreRow"),
+                               ("src/main.cpp", "void loop()")):
+            with self.subTest(function=anchor):
+                body = read(source).split(anchor, 1)[1][:600]
+                self.assertRegex(body, r"complexity-allow: \S+ .{20,}")
 
 
 class UpdatePathsRefuseUntaggedImages(unittest.TestCase):

@@ -269,6 +269,12 @@ python3 test/paperdiy_orientation_e2e.py && python3 test/web_settings_e2e.py
 pip install playwright && playwright install chromium && python3 test/web_layout_e2e.py
 ```
 
+Three upstream functions carry a `complexity-allow: <reason>` marker: the reader's menu switch
+(`onReaderMenuConfirm`), its More panel switch (`activateMoreRow`) and the main `loop()`. They were already
+over the complexity limit before this fork, and the PaperDIY adds one `case` (Flip screen) to the two switches
+and its controls hook to the loop. The owner approved the override for exactly these, so the fork's changes to
+upstream files stay small and easy to rebase. Every other function stays under the gate.
+
 Local checks run through pre-commit:
 
 ```sh

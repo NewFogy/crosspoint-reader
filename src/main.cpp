@@ -1045,38 +1045,9 @@ static bool parseSerialNumber(const char* start, const char* end, long& value) {
 // Boards whose power button reaches the firmware as a one-tick PMIC click, not a held GPIO.
 static bool powerButtonIsPmicClick() { return BoardConfig::isPaperMono() || BoardConfig::isPaperDiy(); }
 
-// Power + Down takes a screenshot. Returns true while the combo owns this loop pass.
-static bool handleScreenshotCombo() {
-  static bool screenshotButtonsReleased = true;
-  static bool screenshotComboActive = false;
-  if (gpio.isPressed(HalGPIO::BTN_POWER) && gpio.isPressed(HalGPIO::BTN_DOWN)) {
-    mappedInputManager.resetPowerButtonInput();
-    screenshotComboActive = true;
-    if (screenshotButtonsReleased) {
-      screenshotButtonsReleased = false;
-      mappedInputManager.consumePowerGesture();
-      {
-        RenderLock lock;
-        ScreenshotUtil::takeScreenshot(renderer);
-      }
-    }
-    return true;
-  }
-  if (screenshotComboActive) {
-    mappedInputManager.resetPowerButtonInput();
-    if (gpio.isPressed(HalGPIO::BTN_POWER)) return true;
-    if (gpio.wasReleased(HalGPIO::BTN_POWER)) {
-      screenshotButtonsReleased = true;
-      screenshotComboActive = false;
-      return true;
-    }
-    screenshotButtonsReleased = true;
-    screenshotComboActive = false;
-  }
-  return false;
-}
-
 void loop() {
+  // complexity-allow: upstream's main loop is already far over the limit; the PaperDIY controls hook and its
+  // power-click handling live here (owner decision, docs/paperdiy.md, Quality checks).
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
@@ -1292,7 +1263,32 @@ void loop() {
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
   }
 
-  if (handleScreenshotCombo()) return;
+  static bool screenshotButtonsReleased = true;
+  static bool screenshotComboActive = false;
+  if (gpio.isPressed(HalGPIO::BTN_POWER) && gpio.isPressed(HalGPIO::BTN_DOWN)) {
+    mappedInputManager.resetPowerButtonInput();
+    screenshotComboActive = true;
+    if (screenshotButtonsReleased) {
+      screenshotButtonsReleased = false;
+      mappedInputManager.consumePowerGesture();
+      {
+        RenderLock lock;
+        ScreenshotUtil::takeScreenshot(renderer);
+      }
+    }
+    return;
+  }
+  if (screenshotComboActive) {
+    mappedInputManager.resetPowerButtonInput();
+    if (gpio.isPressed(HalGPIO::BTN_POWER)) return;
+    if (gpio.wasReleased(HalGPIO::BTN_POWER)) {
+      screenshotButtonsReleased = true;
+      screenshotComboActive = false;
+      return;
+    }
+    screenshotButtonsReleased = true;
+    screenshotComboActive = false;
+  }
 
   if (mappedInputManager.wasPowerReleaseConsumed()) {
     mappedInputManager.resetPowerButtonInput();

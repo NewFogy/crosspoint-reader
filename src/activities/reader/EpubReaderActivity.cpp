@@ -1276,16 +1276,9 @@ int EpubReaderActivity::currentTocIndex() const {
   return std::max(0, cachedSection.getTocIndexForPage(nextPageNumber));
 }
 
-// Actions the menu handles in place so its On/Off or choice value updates without closing it.
-// A new MenuAction is a leaf action unless it is listed here, so give it a case in the
-// switch below: that switch has a default, so the compiler will not remind you.
-static bool isHandledInPlace(EpubReaderMenuActivity::MenuAction action) {
-  using MA = EpubReaderMenuActivity::MenuAction;
-  return action == MA::BLUETOOTH || action == MA::FLIP_SCREEN || action == MA::NIGHT_MODE || action == MA::FRONTLIGHT;
-}
-
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action) {
-  if (isHandledInPlace(action)) return;
+  // complexity-allow: upstream's menu switch is already over the limit; the PaperDIY Flip screen adds one case (owner
+  // decision, docs/paperdiy.md, Quality checks).
   auto progressChangeResultHandler = [this](const ActivityResult& result) {
     loadCachedBookmarks();
     if (result.isCancelled) {
@@ -1357,6 +1350,15 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
                              });
       break;
     }
+    case EpubReaderMenuActivity::MenuAction::BLUETOOTH:
+    case EpubReaderMenuActivity::MenuAction::FLIP_SCREEN:
+    case EpubReaderMenuActivity::MenuAction::NIGHT_MODE:
+      // Handled in-place by EpubReaderMenuActivity so its On/Off value updates
+      // without closing the menu.
+      break;
+    case EpubReaderMenuActivity::MenuAction::FRONTLIGHT:
+      // Handled in-place by EpubReaderMenuActivity using the live frontlight HAL.
+      break;
     case EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT: {
       const int initialPercent = bookPercentFor(chapterPosition());
       startActivityForResult(
@@ -1438,8 +1440,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       addBookmark();
       break;
     }
-    default:  // the in-place actions returned at the top
-      break;
   }
 }
 
@@ -3342,47 +3342,9 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
   }
 }
 
-// The More panel's on/off and choice rows. They change a setting and redraw in place;
-// returns false for every other action.
-bool EpubReaderActivity::toggleMoreRowInPlace(EpubReaderMenuActivity::MenuAction action) {
-  using MA = EpubReaderMenuActivity::MenuAction;
-  switch (action) {
-    case MA::BLUETOOTH:
-      EpubReaderMenuActivity::toggleBluetooth();
-      {
-        RenderLock lock;
-        renderOverlay();
-        pushOverlayRefresh();
-      }
-      return true;
-    case MA::FLIP_SCREEN:
-      EpubReaderMenuActivity::toggleFlipScreen();
-      requestUpdate();
-      return true;
-    case MA::NIGHT_MODE:
-      SETTINGS.screenInverted = SETTINGS.screenInverted == 0 ? 1 : 0;
-      SETTINGS.saveToFile();
-      discardOverlayPage();
-      requestUpdate();
-      return true;
-    case MA::FRONTLIGHT: {
-      const bool lightOn = !Frontlight.isOn();
-      Frontlight.setOn(lightOn);
-      SETTINGS.frontlightOn = lightOn ? 1 : 0;
-      SETTINGS.saveToFile();
-      {
-        RenderLock lock;  // the render task shares the framebuffer
-        renderOverlay();
-        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      }
-      return true;
-    }
-    default:
-      return false;
-  }
-}
-
 void EpubReaderActivity::activateMoreRow(int row) {
+  // complexity-allow: upstream's More panel switch is already over the limit; the PaperDIY Flip screen adds one case
+  // (owner decision, docs/paperdiy.md, Quality checks).
   using MA = EpubReaderMenuActivity::MenuAction;
   if (row < 0 || row >= static_cast<int>(moreItems.size())) return;
   {
@@ -3419,10 +3381,39 @@ void EpubReaderActivity::activateMoreRow(int row) {
       paintOverlayPopup();
       return;
     }
+    case MA::BLUETOOTH:
+      EpubReaderMenuActivity::toggleBluetooth();
+      {
+        RenderLock lock;
+        renderOverlay();
+        pushOverlayRefresh();
+      }
+      return;
+    case MA::FLIP_SCREEN:
+      EpubReaderMenuActivity::toggleFlipScreen();
+      requestUpdate();
+      return;
+    case MA::NIGHT_MODE:
+      SETTINGS.screenInverted = SETTINGS.screenInverted == 0 ? 1 : 0;
+      SETTINGS.saveToFile();
+      discardOverlayPage();
+      requestUpdate();
+      return;
+    case MA::FRONTLIGHT: {
+      const bool lightOn = !Frontlight.isOn();
+      Frontlight.setOn(lightOn);
+      SETTINGS.frontlightOn = lightOn ? 1 : 0;
+      SETTINGS.saveToFile();
+      {
+        RenderLock lock;  // the render task shares the framebuffer
+        renderOverlay();
+        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      }
+      return;
+    }
     default:
       break;
   }
-  if (toggleMoreRowInPlace(action)) return;
   // Leaf actions open their own screen / perform the action; close the overlay first.
   overlay = Overlay::None;
   if (action == MA::GO_TO_PERCENT && overlayPageStored) {
