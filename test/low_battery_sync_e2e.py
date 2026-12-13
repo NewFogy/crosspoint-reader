@@ -93,5 +93,37 @@ class LowBatteryBeforeSync(unittest.TestCase):
         self.assertTrue(entered(out, "NetworkModeSelection"), out[-1500:])
 
 
+# Settings > Connectivity > Wi-Fi Networks opens the Wi-Fi list, which scans: a Wi-Fi session too.
+SETTINGS_WIFI = (
+    "300:DOWN;700:DOWN;1100:DOWN;1500:ENTER;2500:DOWN;3000:DOWN;3500:DOWN;4000:DOWN;4500:DOWN;5000:ENTER;"
+    "6500:ENTER"
+)
+WIFI_LIST = "WifiSelection"
+
+
+@unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")
+class LowBatteryBeforeAnyWifiScreen(unittest.TestCase):
+    """The owner asked for the question on every way into Wi-Fi, not only File Transfer (P-D11)."""
+
+    def test_the_wifi_networks_row_asks_first_on_a_low_battery(self):
+        out = run(f"{HOME};{SETTINGS_WIFI};8500:QUIT", battery=15, usb=False)
+        self.assertTrue(screen_shows(out, WARNING), out[-1500:])
+        self.assertFalse(entered(out, WIFI_LIST), out[-1500:])
+
+    def test_cancelling_does_not_open_the_wifi_list(self):
+        out = run(f"{HOME};{SETTINGS_WIFI};8200:BACK;10000:QUIT", battery=15, usb=False)
+        self.assertTrue(screen_shows(out, WARNING))
+        self.assertFalse(entered(out, WIFI_LIST), out[-1500:])
+
+    def test_going_on_opens_the_wifi_list(self):
+        out = run(f"{HOME};{SETTINGS_WIFI};8200:DOWN;8700:ENTER;11000:QUIT", battery=15, usb=False)
+        self.assertTrue(entered(out, WIFI_LIST), out[-1800:])
+
+    def test_usb_power_goes_straight_to_the_wifi_list(self):
+        out = run(f"{HOME};{SETTINGS_WIFI};9000:QUIT", battery=15, usb=True)
+        self.assertFalse(screen_shows(out, WARNING))
+        self.assertTrue(entered(out, WIFI_LIST), out[-1500:])
+
+
 if __name__ == "__main__":
     unittest.main()
