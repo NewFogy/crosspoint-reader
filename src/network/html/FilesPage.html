@@ -595,6 +595,15 @@
     #progress-fill.no-transition {
       transition: none;
     }
+    .upload-queue-list {
+      max-height: 10rem;
+      overflow: auto;
+      margin: 0.5rem 0 0;
+      padding-left: 1.2rem;
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+
     #progress-text {
       text-align: center;
       margin-top: 5px;
@@ -1116,6 +1125,7 @@
       <div id="progress-container">
         <div id="progress-bar"><div id="progress-fill"></div></div>
         <div id="progress-text"></div>
+        <ul id="uploadQueueList" class="upload-queue-list"></ul>
       </div>
       <div class="log-section" id="log-section">
         <div class="log-header">
@@ -3365,6 +3375,74 @@ function getWsUrl() {
 }
 
 // Upload file via WebSocket (faster, binary protocol)
+// <upload-queue>
+// Source: our choice. A file gets UPLOAD_BASE_TIMEOUT_MS for the connection and the device saving it, plus
+// its size at the slowest rate we wait for. A slower upload is stopped, so one stuck file cannot hold the
+// whole queue (and the device's Wi-Fi) for ever.
+const UPLOAD_MIN_BYTES_PER_SECOND = 4096;
+const UPLOAD_BASE_TIMEOUT_MS = 30000;
+
+function uploadTimeoutMs(sizeBytes) {
+  return UPLOAD_BASE_TIMEOUT_MS + Math.ceil(sizeBytes / UPLOAD_MIN_BYTES_PER_SECOND) * 1000;
+}
+
+// Settles like `promise`, unless it takes longer than `ms`: then abort() is called and it fails.
+function withUploadTimeout(promise, ms, abort) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try { abort(); } catch (e) { /* the connection may already be gone */ }
+      reject(new Error('Upload timeout'));
+    }, ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); }
+    );
+  });
+}
+
+// One state for each file in the queue: waiting, sending, saved, or failed with a reason.
+class UploadQueue {
+  constructor(names) {
+    this.items = names.map((name) => ({ name, state: 'waiting', reason: '' }));
+  }
+  start(index) {
+    const item = this.items[index];
+    if (item && item.state === 'waiting') item.state = 'sending';
+  }
+  saved(index) {
+    const item = this.items[index];
+    if (item && item.state !== 'failed') item.state = 'saved';
+  }
+  failed(index, reason) {
+    const item = this.items[index];
+    if (item && item.state !== 'saved') {
+      item.state = 'failed';
+      item.reason = reason;
+    }
+  }
+  failRemaining(fromIndex, reason) {
+    for (let i = fromIndex; i < this.items.length; i++) this.failed(i, reason);
+  }
+  counts() {
+    const counts = { waiting: 0, sending: 0, saved: 0, failed: 0 };
+    for (const item of this.items) counts[item.state]++;
+    return counts;
+  }
+  lines() {
+    return this.items.map((item) => `${item.name}: ${item.state === 'failed' ? `failed (${item.reason})` : item.state}`);
+  }
+}
+
+// Text only: file names come from the owner's computer and must never be read as markup.
+function renderUploadQueue(list, queue) {
+  list.replaceChildren(...queue.lines().map((text) => {
+    const row = document.createElement('li');
+    row.textContent = text;
+    return row;
+  }));
+}
+// </upload-queue>
+
 function uploadFileWebSocket(file, onProgress, onComplete, onError) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(getWsUrl());
@@ -3553,6 +3631,11 @@ async function uploadFile() {
   progressContainer.style.display = 'block';
   uploadBtn.disabled = true;
 
+  const queue = new UploadQueue(files.map(f => f.name));
+  const queueList = document.getElementById('uploadQueueList');
+  const showQueue = () => renderUploadQueue(queueList, queue);
+  showQueue();
+
   let currentIndex = 0;
   const failedFiles = [];
   let useWebSocket = true; // Try WebSocket first
@@ -3648,6 +3731,8 @@ async function uploadFile() {
       });
     }
 
+    queue.start(currentIndex);
+    showQueue();
     const methodText = useWebSocket ? ' [WS]' : ' [HTTP]';
     const stageText = needsConversion ? 'Converting & uploading' : 'Uploading';
     progressText.style.color = '';
@@ -3670,6 +3755,8 @@ async function uploadFile() {
         saveToFileBatchLog(file.name, ok, ok ? convOriginalSize : 0, ok ? convNewSize : 0);
       }
 
+      queue.saved(currentIndex);
+      showQueue();
       currentIndex++;
       uploadNextFile();
     };
@@ -3684,6 +3771,7 @@ async function uploadFile() {
       }
 
       failedFiles.push({ name: file.name, error: error, file: originalFile });
+      queue.failed(currentIndex, error);
 
       // If network error, mark all remaining files as failed and show retry banner
       if (error.includes('connection failed') || error.includes('Network error') ||
@@ -3691,6 +3779,8 @@ async function uploadFile() {
         console.log(`[Network] Network error detected: ${error}`);
 
         // Add all remaining files to failed list
+        queue.failRemaining(currentIndex + 1, 'Network error - upload interrupted');
+        showQueue();
         const remainingFiles = files.slice(currentIndex + 1);
         remainingFiles.forEach(remainingFile => {
           failedFiles.push({
@@ -3709,6 +3799,7 @@ async function uploadFile() {
         return; // Stop processing
       }
 
+      showQueue();
       currentIndex++;
       uploadNextFile();
     };
@@ -3767,9 +3858,11 @@ async function uploadFile() {
       }
 
       if (useWebSocket) {
-        await uploadFileWebSocket(file, onProgress, null, null);
+        await withUploadTimeout(uploadFileWebSocket(file, onProgress, null, null), uploadTimeoutMs(file.size),
+                                () => { if (currentUploadWs) currentUploadWs.close(); });
       } else {
-        await uploadFileHTTP(file, onProgress, null, null);
+        await withUploadTimeout(uploadFileHTTP(file, onProgress, null, null), uploadTimeoutMs(file.size),
+                                () => { if (currentUploadXhr) currentUploadXhr.abort(); });
       }
       // Ensure progress bar shows 100% before moving to next file
       progressFill.style.width = '100%';
@@ -3789,7 +3882,8 @@ async function uploadFile() {
         useWebSocket = false;
         // Retry this file with HTTP
         try {
-          await uploadFileHTTP(file, onProgress, null, null);
+          await withUploadTimeout(uploadFileHTTP(file, onProgress, null, null), uploadTimeoutMs(file.size),
+                                  () => { if (currentUploadXhr) currentUploadXhr.abort(); });
           onComplete();
         } catch (httpError) {
           onError(httpError.message);

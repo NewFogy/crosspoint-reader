@@ -154,7 +154,11 @@ The battery is small, so the radio stays off unless you start a sync.
 
 1. **SD card:** copy files to `/books`.
 2. **File Transfer web page:** open the address shown on the screen and drop files on the
-   page. It uploads one file at a time with progress, offers a retry for any that fail, and avoids name clashes.
+   page. It uploads one file at a time with progress, and lists every file with its state (waiting,
+   sending, saved, or failed with the reason). A file that takes longer than 30 s plus its size at
+   4 KB/s is stopped as a timeout, and a failed file can be retried. The device ends a transfer
+   that has kept Wi-Fi on for 30 minutes (`src/network/SyncSession.h`), so a stuck client cannot
+   hold the radio on.
 3. **OPDS:** File Transfer > OPDS Browser, for Calibre-Web, Komga, Kavita and similar servers.
 
 ## Updates
