@@ -496,6 +496,7 @@ void CrossPointWebServer::begin(GfxRenderer& renderer) {
   server->addHandler(new WebDAVHandler());  // Note: WebDAVHandler will be deleted by WebServer when server is stopped
   LOG_DBG("WEB", "WebDAV handler initialized");
 
+  noteActivity();  // the session's idle clock starts now, not at 0
   server->begin();
 
   // Start WebSocket server for fast binary uploads
