@@ -80,5 +80,22 @@ class RadioStaysUnderTheOwnersControl(unittest.TestCase):
         self.assertIn("-DCROSSPOINT_NO_BACKGROUND_NETWORK=1", text.split("[paperdiy_policy]", 1)[1].split("\n[", 1)[0])
 
 
+class WebServerStaysSameOrigin(unittest.TestCase):
+    """The cross-origin switch must be the only way the web server turns CORS on (SPEC-draft.md, R2)."""
+
+    def setUp(self):
+        self.server = (ROOT / "src/network/CrossPointWebServer.cpp").read_text(encoding="utf-8")
+
+    def test_cors_headers_are_only_enabled_behind_the_policy(self):
+        for call in re.finditer(r"enableCORS\(", self.server):
+            before = self.server[max(0, call.start() - 120) : call.start()]
+            self.assertIn("cors_policy::allowCrossOrigin()", before)
+
+    def test_the_preflight_answer_is_only_given_behind_the_policy(self):
+        body = self.server.split("void CrossPointWebServer::handleNotFound() const {", 1)[1].split("\n}\n", 1)[0]
+        options = body.index("HTTP_OPTIONS")
+        self.assertIn("cors_policy::allowCrossOrigin()", body[max(0, options - 80) : options + 80])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,7 @@ AVOID_RESTART_FLAG = "-DCROSSPOINT_AVOID_HEAP_RESTART=1"
 LEAVE_SCREEN_FLAG = "-DCROSSPOINT_SLEEP_LEAVES_SCREEN=1"
 REQUIRE_DIGEST_FLAG = "-DCROSSPOINT_REQUIRE_IMAGE_DIGEST=1"
 CONFIRM_LATE_FLAG = "-DCROSSPOINT_CONFIRM_BOOT_LATE=1"
+SAME_ORIGIN_FLAG = "-DCROSSPOINT_NO_CROSS_ORIGIN=1"
 REFERENCE = re.compile(r"\$\{([^.}]+(?:\.[^.}]+)?)\.([^}]+)\}")
 
 
@@ -86,6 +87,12 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertIn(AVOID_RESTART_FLAG, flags(self.parser, env))
 
+    def test_every_paperdiy_env_refuses_other_web_sites(self):
+        # A page open in the phone's browser must not be able to call the device's web server.
+        for env in PAPERDIY_ENVS:
+            with self.subTest(env=env):
+                self.assertIn(SAME_ORIGIN_FLAG, flags(self.parser, env))
+
     def test_every_paperdiy_env_sleeps_without_drawing(self):
         # Owner decision: sleep keeps the previous screen as it is.
         for env in PAPERDIY_ENVS:
@@ -125,6 +132,7 @@ class PaperDiyBuildPolicyTest(unittest.TestCase):
                 self.assertNotIn("CROSSPOINT_SLEEP_LEAVES_SCREEN", joined)
                 self.assertNotIn("CROSSPOINT_REQUIRE_IMAGE_DIGEST", joined)
                 self.assertNotIn("CROSSPOINT_CONFIRM_BOOT_LATE", joined)
+                self.assertNotIn("CROSSPOINT_NO_CROSS_ORIGIN", joined)
 
 
 class ResolverTest(unittest.TestCase):
