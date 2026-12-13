@@ -22,6 +22,16 @@ HERE = Path(__file__).resolve().parent
 PAGE = HERE.parents[1] / "docs" / "flasher" / "index.html"
 
 ESP_IMAGE_MAGIC = 0xE9
+# Source: ESP-IDF esp_app_format.h, ESP_CHIP_ID_ESP32S3 = 0x0009; the chip id is a little-endian
+# 16-bit value at byte 12 of an image header (the firmware reads it the same way in OtaUpdater.cpp).
+CHIP_ID_OFFSET = 12
+CHIP_ID_ESP32S3 = 0x0009
+# Source: ESP-IDF esp_flash_partitions.h, ESP_PARTITION_MAGIC = 0x50AA, stored little-endian; the
+# partition table sits at 0x8000 in the factory layout (partitions.csv, nvs at 0x9000 after it).
+PARTITION_TABLE_OFFSET = 0x8000
+PARTITION_MAGIC = b"\xaa\x50"
+# Source: src/network/FirmwareBoardTag.cpp, "CROSSPOINT-BOARD-V1:" CROSSPOINT_BOARD_NAME ";".
+BOARD_TAG = b"CROSSPOINT-BOARD-V1:paperdiy;"
 APP_OFFSET = 0x10000  # the app starts here in the factory layout
 MIN_IMAGE_BYTES = APP_OFFSET + 0x1000
 MAX_IMAGE_BYTES = 16 * 1024 * 1024  # the flash size of the board
@@ -53,6 +63,14 @@ def check_factory_image(data):
         raise SiteError("no bootloader image at offset 0")
     if data[APP_OFFSET] != ESP_IMAGE_MAGIC:
         raise SiteError(f"no app image at offset 0x{APP_OFFSET:X}; this is not a factory image")
+    for name, offset in (("bootloader", 0), ("app", APP_OFFSET)):
+        chip = int.from_bytes(data[offset + CHIP_ID_OFFSET : offset + CHIP_ID_OFFSET + 2], "little")
+        if chip != CHIP_ID_ESP32S3:
+            raise SiteError(f"the {name} is for chip id 0x{chip:04X}, not the ESP32-S3 (0x{CHIP_ID_ESP32S3:04X})")
+    if data[PARTITION_TABLE_OFFSET : PARTITION_TABLE_OFFSET + 2] != PARTITION_MAGIC:
+        raise SiteError(f"no partition table at offset 0x{PARTITION_TABLE_OFFSET:X}")
+    if BOARD_TAG not in data:
+        raise SiteError(f"the image has no board tag {BOARD_TAG.decode()}; it is not a PaperDIY build")
 
 
 def manifest(version, image_name):
