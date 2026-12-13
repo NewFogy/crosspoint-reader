@@ -20,7 +20,8 @@ hold the power button until the red LED blinks to enter download mode.
 
 ## First flash checklist
 
-Record each result so the unverified items in the SDK notes can be closed.
+Record each result (what you saw, the date, the firmware version) so the unverified items in the SDK
+notes can be closed. Until an item has a result here, treat the behavior it covers as unconfirmed.
 
 1. Serial log (115200 baud, USB CDC) shows the `paperdiy` board, PSRAM size, and the SD card mounting.
 2. The first screen draws. Note the orientation (landscape, upright or upside down) and any clipped edges.
@@ -28,11 +29,20 @@ Record each result so the unverified items in the SDK notes can be closed.
 4. Page through an EPUB in each reading orientation. Look for ghosting after repeated fast refreshes.
 5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode, and the sleep hold must end well before it.
 6. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
-7. A power click while the device is off turns it on and resumes the book.
-8. Orientation: Settings > Display > Screen orientation and the book menu's Flip screen turn the picture 180 degrees without a restart, the keys trade places with it, and Reverse side keys trades them once more. The sleep screen should follow the setting too.
+7. A power click while the device is off turns it on and resumes the book. After sleep the panel still shows the page that was on it (no sleep screen is drawn).
+8. Orientation: Settings > Display > Screen orientation and the book menu's Flip screen turn the picture 180 degrees without a restart and without tearing, the keys trade places with it, and Reverse side keys trades them once more.
 9. Plug in USB with the battery low: the charge indicator should show charging, and the percentage should rise over time.
 10. Shut down on battery, then on USB. On USB the board should stay running and wake on either key.
 11. Read the battery voltage at full charge and near empty and compare with the reported percentage.
+12. Short taps: tap each side key and the power button briskly, 20 times each. Count any that are lost. The power button is read every 40 ms through the PM1 (`BUTTON_SAMPLE_MS`, an engineering choice, not a chip figure), so a very short click can fall between two reads.
+13. Sleep while USB is connected: hold the power button for 3 s. Note whether the device sleeps, whether a power click wakes it, and whether the screen keeps its page.
+14. Radio-off current: measure the battery current with Wi-Fi off, in the reader and asleep, and compare with the 41 mA typical figure in the spec.
+15. File Transfer on the device: upload an EPUB from a phone browser and from a computer, over Join Network and over Create Hotspot. Check the WebSocket upload, the page's progress, and that the session ends by itself 5 minutes after the last request.
+16. No restart: end three File Transfer sessions in a row. The device must not restart. Read the "Wi-Fi session ended without a restart" log line each time and note the free and largest free heap. A falling number across sessions is a leak to chase.
+17. Update end to end: install a published release from the Updates screen, then try an image with no board tag and an image for another board. Both must be refused.
+18. Browser flasher: run the `Flasher site` workflow, open the page in Chrome, and recover a board with it.
+19. Flash space: after the build, check the app slot size against the partition table (the spec says 81% used, about 1.2 MB left).
+20. Registers: once the diagnostic mode exists (PLAN.md 5.4), dump the PM1 registers the firmware uses and paste the values in the SDK notes.
 
 ## Controls
 
@@ -50,11 +60,13 @@ the top and the side keys are on the right. You can change this at any time:
 The choice is saved. `-DPAPERDIY_FLIPPED=0` makes the factory layout the default instead.
 The screen turns while the device runs (no restart); the first flash checks that this works
 on the panel. Which physical key is which is still to be confirmed on the device
-(checklist item 3). Everything in this section is the intended behavior; checklist items
-5 to 8 confirm the power button, lock, LED and orientation parts.
+(checklist item 3). Everything in this section is the intended behavior and none of it is
+confirmed on a device yet. The host and simulator tests cover the logic; checklist items
+5 to 8 confirm the power button, lock, LED and orientation parts on the hardware.
 
-There are two states, on and off. Sleep is the same as off: power is cut, the screen
-keeps its last picture, and a power click brings the last book back.
+There are two states, on and off. Sleep is the same as off: power is cut, the panel keeps
+the page that was showing (no sleep screen is drawn, so there are no sleep screen
+settings), and a power click brings the last book back.
 
 Power button:
 
@@ -71,7 +83,7 @@ Side keys (the top key is the one nearer the power button):
 | Key | Tap | Hold (about 0.65 s) | Long hold (about 1.65 s) |
 |---|---|---|---|
 | Top | up, left, previous page | back | main menu |
-| Bottom | down, right, next page | select (in a book: the reader menu) | the screen's long-press action |
+| Bottom | down, right, next page | select (in a book: the reader menu) | the screen's long-press action. In a book it fires at about 1.05 s today (0.65 s plus the reader's 0.4 s hold), not 1.65 s. Planned fix: PLAN.md 4.3. |
 
 An action fires when the key is released, and how long it was held picks which one.
 Waking from sleep is always unlocked.
@@ -91,8 +103,8 @@ The power button is wired only to the M5PM1 power chip. The firmware samples its
 level every 40 ms. The chip's own double-click power-off is turned off so two quick
 clicks are two clicks. Its long-hold download mode is kept, so keep the 3 s sleep hold
 well under it: the first flash checklist measures this. Sleep itself takes a few seconds
-after the 3 s mark (the sleep screen is drawn first), so let go when the LED dips at the
-mark instead of waiting for the screen to change.
+after the 3 s mark (it saves the position and shuts things down; nothing is drawn), so let go
+when the LED dips at the mark instead of waiting for anything to change on the screen.
 
 ## What differs from other boards
 
@@ -124,8 +136,13 @@ The battery is small, so the radio stays off unless you start a sync.
 - **Join Network is the default**, so the device uses your home Wi-Fi. Create Hotspot is the
   other choice on the same screen.
 - The OPDS browser has no timer of its own. It only blocks auto-sleep while it is loading or
-  downloading; a settled list goes to sleep after the normal auto-sleep time (10 minutes by
-  default), which turns the radio off.
+  downloading; a settled list goes to sleep after the normal auto-sleep time (15 minutes by
+  default on this board), which turns the radio off.
+- **The device does not restart after a session.** When a session ends the firmware turns
+  the radio off and carries on; upstream CrossPoint restarts here to defragment memory on its
+  smaller boards. The PaperDIY has 8 MB of PSRAM, but whether the internal heap stays healthy
+  over many sessions is UNSOURCED until the first flash (checklist item 16). The only restart
+  left is after an installed update.
 
 ## Getting books onto the device
 
@@ -138,8 +155,10 @@ The battery is small, so the radio stays off unless you start a sync.
 
 - OTA checks our fork's GitHub Releases (`NewFogy/crosspoint-reader`, set per env by
   `CROSSPOINT_RELEASE_REPO` in `platformio.ini`) and installs the asset named
-  `crosspoint-<version>-paperdiy.bin`. It refuses an image built for another board; the
-  board tag comes from the build flag (`src/network/FirmwareBoardTag.cpp`).
+  `crosspoint-<version>-paperdiy.bin`. It refuses an image built for another board and an
+  image with no board tag; the board tag comes from the build flag
+  (`src/network/FirmwareBoardTag.cpp`, tested in `test/firmware_board_tag`). It does not check
+  the image's content (a checksum) yet: PLAN.md 2.3.
 - An install is refused below 20% battery unless USB power is connected
   (`src/network/UpdatePolicy.h`).
 - **Browser flasher** for a first install or recovery: on each release the
