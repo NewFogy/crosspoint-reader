@@ -211,6 +211,11 @@ jobs:
       - name: Harness tests
         run: python3 -m unittest discover -s test/visual/paperdiy -p 'test_*.py' -v
 
+      - name: Simulator key timings match the SDK
+        env:
+          CROSSPOINT_SIM_DIR: ${{ github.workspace }}/crosspoint-simulator
+        run: python3 test/test_simulator_fidelity.py
+
       - name: Build the simulator
         env:
           CROSSPOINT_SIM_DIR: ${{ github.workspace }}/crosspoint-simulator
