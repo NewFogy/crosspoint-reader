@@ -189,6 +189,7 @@ TEST(SyncSession, ATransferDoesNotMoveTheCeiling) {
 TEST(SyncSession, TheCeilingCountsFromTheStartOfTheSession) {
   SyncSession session;
   session.start(1000);
+  session.noteActivity(1000 + SyncSession::SESSION_LIMIT_MS - 10);  // keeps the idle limit out of the way
   EXPECT_FALSE(session.expired(1000 + SyncSession::SESSION_LIMIT_MS - 1));
   EXPECT_TRUE(session.expired(1000 + SyncSession::SESSION_LIMIT_MS));
 }
@@ -197,6 +198,7 @@ TEST(SyncSession, TheCeilingIsWrapSafe) {
   SyncSession session;
   const uint32_t nearWrap = UINT32_MAX - 1000;
   session.start(nearWrap);
+  session.noteActivity(nearWrap + SyncSession::SESSION_LIMIT_MS - 10);
   EXPECT_FALSE(session.expired(nearWrap + SyncSession::SESSION_LIMIT_MS - 1));
   EXPECT_TRUE(session.expired(nearWrap + SyncSession::SESSION_LIMIT_MS));
 }
