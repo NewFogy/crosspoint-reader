@@ -148,5 +148,9 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return true; }
+  // Only real work blocks sleep. A list left on the screen must not keep the radio on until the battery dies.
+  bool preventAutoSleep() override {
+    return state == WifiSelectionState::SCANNING || state == WifiSelectionState::AUTO_CONNECTING ||
+           state == WifiSelectionState::CONNECTING;
+  }
 };
