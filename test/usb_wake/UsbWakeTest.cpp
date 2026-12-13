@@ -90,3 +90,34 @@ TEST(UsbWake, WorksAcrossTheMillisWrap) {
   EXPECT_EQ(t.update(nearWrap + LIMIT - 1, true, false, false), Reason::None);  // wraps past zero inside this sum
   EXPECT_EQ(t.update(nearWrap + LIMIT, true, false, false), Reason::PowerButton);
 }
+
+// A nap on USB power is only needed while USB keeps the board alive. If the cable is pulled, the next
+// shutdown request must take effect, so the nap sends it again from time to time.
+TEST(UsbWakeShutdownResend, FirstCallIsDueRightAway) {
+  usb_wake::ShutdownResend resend;
+  EXPECT_TRUE(resend.due(5000));
+}
+
+TEST(UsbWakeShutdownResend, ThenOnceEveryResendPeriod) {
+  usb_wake::ShutdownResend resend;
+  EXPECT_TRUE(resend.due(5000));
+  EXPECT_FALSE(resend.due(5100));
+  EXPECT_FALSE(resend.due(5000 + usb_wake::SHUTDOWN_RESEND_MS - 1));
+  EXPECT_TRUE(resend.due(5000 + usb_wake::SHUTDOWN_RESEND_MS));
+  EXPECT_FALSE(resend.due(5000 + usb_wake::SHUTDOWN_RESEND_MS + 1));
+  EXPECT_TRUE(resend.due(5000 + 2 * usb_wake::SHUTDOWN_RESEND_MS));
+}
+
+TEST(UsbWakeShutdownResend, SurvivesTheMillisecondCounterWrapping) {
+  usb_wake::ShutdownResend resend;
+  const unsigned long nearWrap = 0UL - 300UL;
+  EXPECT_TRUE(resend.due(nearWrap));
+  EXPECT_FALSE(resend.due(nearWrap + 200));
+  EXPECT_TRUE(resend.due(nearWrap + usb_wake::SHUTDOWN_RESEND_MS));  // wraps past zero
+}
+
+TEST(UsbWakeShutdownResend, ARequestAtTimeZeroIsStillTheFirst) {
+  usb_wake::ShutdownResend resend;
+  EXPECT_TRUE(resend.due(0));
+  EXPECT_FALSE(resend.due(1));
+}
