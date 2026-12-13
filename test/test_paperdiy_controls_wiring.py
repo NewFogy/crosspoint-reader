@@ -325,6 +325,28 @@ class UpdateRefusesOnALowBattery(unittest.TestCase):
         self.assertIn("gpio.isUsbConnected()", self.body.split("installUpdate(", 1)[0])
 
 
+class SdUpdateRefusesOnALowBattery(unittest.TestCase):
+    """The SD-card update writes the same flash as the network one, so it needs the same battery rule (SPEC R4:
+    "Updates are refused on low battery unless USB power is present")."""
+
+    body = read("src/activities/settings/SdFirmwareUpdateActivity.cpp").split(
+        "void SdFirmwareUpdateActivity::performUpdate()", 1
+    )[1].split("\n}\n", 1)[0]
+
+    def test_it_asks_the_policy_before_it_writes(self):
+        self.assertIn("update_policy::canInstall(", self.body)
+        self.assertLess(self.body.index("update_policy::canInstall("), self.body.index("flashFromSdPath("))
+
+    def test_a_refusal_fails_with_the_battery_message_and_does_not_write(self):
+        refusal = self.body.split("Verdict::BatteryTooLow", 1)[1].split("flashFromSdPath(", 1)[0]
+        self.assertIn("STR_UPDATE_BATTERY_LOW", refusal)
+        self.assertIn("state = State::FAILED", refusal)
+        self.assertIn("return;", refusal)
+
+    def test_usb_power_is_passed_to_the_policy(self):
+        self.assertIn("gpio.isUsbConnected()", self.body.split("flashFromSdPath(", 1)[0])
+
+
 class UpdatePathsRefuseUntaggedImages(unittest.TestCase):
     """Guards for glue the host cannot run: both install paths must act on the scanner's verdict."""
 
