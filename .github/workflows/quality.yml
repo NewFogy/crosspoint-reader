@@ -65,6 +65,9 @@ jobs:
       - name: Run guard tests
         run: python3 -m unittest discover -s test/quality_guards -p 'test_*.py' -v
 
+      - name: Hardware constants name their sources
+        run: python3 scripts/quality/check_sources.py
+
       - name: Build policy for the PaperDIY envs
         run: python3 test/test_paperdiy_build_policy.py -v
 

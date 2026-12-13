@@ -50,6 +50,8 @@ class LedSequencer {
     uint32_t durationMs;
   };
 
+  // The patterns come from the owner's spec R6 (one flash, a double flash, a tick, a dark notch); the lengths
+  // below are UNSOURCED: tune on the device, first flash checklist item 6.
   static constexpr std::array<Segment, 1> FLASH = {{{true, 80}}};
   static constexpr std::array<Segment, 3> DOUBLE_FLASH = {{{true, 80}, {false, 120}, {true, 80}}};
   static constexpr std::array<Segment, 1> TICK = {{{true, 60}}};
