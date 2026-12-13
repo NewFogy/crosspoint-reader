@@ -164,3 +164,52 @@ TEST(SyncSession, TheLimitLeftFollowsTheCap) {
   EXPECT_EQ(session.remainingMs(SyncSession::BUSY_LIMIT_MS - 5000), 5000u);
   EXPECT_EQ(session.remainingMs(SyncSession::BUSY_LIMIT_MS), 0u);
 }
+
+// A page left open can keep asking the device for its status for ever, and each request counts as activity. The
+// session therefore also has a ceiling that no activity and no transfer can move: the radio is on for at most this
+// long per session.
+TEST(SyncSession, AnySessionEndsAtTheCeilingEvenWithConstantActivity) {
+  EXPECT_EQ(SyncSession::SESSION_LIMIT_MS, 60UL * MINUTE);
+  SyncSession session;
+  session.start(0);
+  for (uint32_t t = 0; t < SyncSession::SESSION_LIMIT_MS; t += MINUTE) session.noteActivity(t);
+  session.noteActivity(SyncSession::SESSION_LIMIT_MS - 1);
+  EXPECT_FALSE(session.expired(SyncSession::SESSION_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(SyncSession::SESSION_LIMIT_MS));
+}
+
+TEST(SyncSession, ATransferDoesNotMoveTheCeiling) {
+  SyncSession session;
+  session.start(0);
+  session.setBusy(true, 50UL * MINUTE);  // a new busy period near the end
+  EXPECT_FALSE(session.expired(SyncSession::SESSION_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(SyncSession::SESSION_LIMIT_MS));
+}
+
+TEST(SyncSession, TheCeilingCountsFromTheStartOfTheSession) {
+  SyncSession session;
+  session.start(1000);
+  EXPECT_FALSE(session.expired(1000 + SyncSession::SESSION_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(1000 + SyncSession::SESSION_LIMIT_MS));
+}
+
+TEST(SyncSession, TheCeilingIsWrapSafe) {
+  SyncSession session;
+  const uint32_t nearWrap = UINT32_MAX - 1000;
+  session.start(nearWrap);
+  EXPECT_FALSE(session.expired(nearWrap + SyncSession::SESSION_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(nearWrap + SyncSession::SESSION_LIMIT_MS));
+}
+
+TEST(SyncSession, NoCeilingWhenTheIdleLimitIsOff) {
+  SyncSession session(0);
+  session.start(0);
+  EXPECT_FALSE(session.expired(10 * SyncSession::SESSION_LIMIT_MS));
+}
+
+TEST(SyncSession, TheTimeLeftNeverPassesTheCeiling) {
+  SyncSession session;
+  session.start(0);
+  session.noteActivity(SyncSession::SESSION_LIMIT_MS - 2000);
+  EXPECT_EQ(session.remainingMs(SyncSession::SESSION_LIMIT_MS - 2000), 2000u);
+}
