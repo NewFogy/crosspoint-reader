@@ -71,3 +71,30 @@ TEST(RequestOriginCheck, TheOriginMustMatchTheHostIncludingThePort) {
   EXPECT_EQ(check(true, "192.168.4.1:8080", "http://192.168.4.1:80", ""), Verdict::ForeignOrigin);
   EXPECT_EQ(check(true, "192.168.4.1", "HTTP://192.168.4.1", ""), Verdict::Allow);
 }
+
+// A WebSocket handshake hands the server one header at a time, so each is judged alone.
+TEST(RequestOriginHandshake, AcceptsTheDevicesOwnPage) {
+  using request_origin::isDeviceOrigin;
+  EXPECT_TRUE(isDeviceOrigin("http://192.168.4.1"));
+  EXPECT_TRUE(isDeviceOrigin("http://crosspoint.local"));
+  EXPECT_TRUE(isDeviceOrigin("http://127.0.0.1:8080"));
+}
+
+TEST(RequestOriginHandshake, RefusesAnotherSiteAndOddForms) {
+  using request_origin::isDeviceOrigin;
+  EXPECT_FALSE(isDeviceOrigin("http://evil.example"));
+  EXPECT_FALSE(isDeviceOrigin("null"));
+  EXPECT_FALSE(isDeviceOrigin("https://192.168.4.1"));
+  EXPECT_FALSE(isDeviceOrigin("http://192.168.4.1/path"));
+  EXPECT_FALSE(isDeviceOrigin("http://"));
+  EXPECT_FALSE(isDeviceOrigin("192.168.4.1"));
+}
+
+TEST(RequestOriginHandshake, JudgesOneHeaderAtATime) {
+  using request_origin::handshakeHeaderAllowed;
+  EXPECT_TRUE(handshakeHeaderAllowed("Host", "192.168.4.1:81"));
+  EXPECT_FALSE(handshakeHeaderAllowed("host", "evil.example:81"));
+  EXPECT_TRUE(handshakeHeaderAllowed("Origin", "http://192.168.4.1"));
+  EXPECT_FALSE(handshakeHeaderAllowed("ORIGIN", "http://evil.example"));
+  EXPECT_TRUE(handshakeHeaderAllowed("User-Agent", "anything at all"));
+}
