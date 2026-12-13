@@ -43,6 +43,7 @@
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
 #include "MappedInputManager.h"
+#include "PaperDiyOrientationSettings.h"
 #include "ProgressMapper.h"
 #include "QrDisplayActivity.h"
 #include "QueuedTurns.h"
@@ -3332,7 +3333,7 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
     case MA::ROTATE_SCREEN:
       return I18N.get(kOrient[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]);
     case MA::FLIP_SCREEN:
-      return I18N.get(EpubReaderMenuActivity::flipScreenValueLabel());
+      return I18N.get(paperdiy_orientation::valueLabel());
     case MA::AUTO_PAGE_TURN:
       return (autoTurnOption == 0 || autoTurnOption >= static_cast<int>(std::size(PAGE_TURN_RATES)))
                  ? std::string(tr(STR_STATE_OFF))
@@ -3390,7 +3391,7 @@ void EpubReaderActivity::activateMoreRow(int row) {
       }
       return;
     case MA::FLIP_SCREEN:
-      EpubReaderMenuActivity::toggleFlipScreen();
+      paperdiy_orientation::toggle();
       requestUpdate();
       return;
     case MA::NIGHT_MODE:

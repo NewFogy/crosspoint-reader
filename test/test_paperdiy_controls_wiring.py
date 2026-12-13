@@ -226,8 +226,8 @@ class ReaderQuickFlip(unittest.TestCase):
 
     def test_the_action_exists_with_one_shared_toggle(self):
         self.assertIn("FLIP_SCREEN", self.header)
-        self.assertIn("static void toggleFlipScreen()", self.header)
-        self.assertIn("static StrId flipScreenValueLabel()", self.header)
+        self.assertIn("void toggle();", read("src/PaperDiyOrientationSettings.h"))
+        self.assertIn("StrId valueLabel();", read("src/PaperDiyOrientationSettings.h"))
 
     def test_only_the_paperdiy_is_offered_it(self):
         add = re.search(r"if \(BoardConfig::isPaperDiy\(\)\) \{?\s*items\.push_back\(\{MenuAction::FLIP_SCREEN, StrId::STR_FLIP_SCREEN\}\);", self.menu)
@@ -235,15 +235,15 @@ class ReaderQuickFlip(unittest.TestCase):
 
     def test_the_list_menu_flips_in_place(self):
         block = self.menu.split("selectedAction == MenuAction::FLIP_SCREEN", 1)[1].split("return;", 1)[0]
-        self.assertIn("toggleFlipScreen()", block)
+        self.assertIn("paperdiy_orientation::toggle()", block)
         self.assertIn("action == MenuAction::FLIP_SCREEN", self.menu)  # its row shows the current choice
-        self.assertIn("flipScreenValueLabel()", self.menu)
+        self.assertIn("paperdiy_orientation::valueLabel()", self.menu)
 
     def test_the_toolbar_menu_flips_in_place_too(self):
         row = self.reader.split("case MA::FLIP_SCREEN:", 2)
         self.assertGreaterEqual(len(row), 3, "the More panel needs a value case and an action case")
-        self.assertIn("flipScreenValueLabel()", row[1])
-        self.assertIn("toggleFlipScreen()", row[2])
+        self.assertIn("paperdiy_orientation::valueLabel()", row[1])
+        self.assertIn("paperdiy_orientation::toggle()", row[2])
 
     def test_the_result_handler_leaves_it_to_the_menu(self):
         # Both menus flip in place, so the confirm handler must list it with the other in-place actions

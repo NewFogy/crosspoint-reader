@@ -34,11 +34,6 @@ class EpubReaderMenuActivity final : public UiListActivity {
     FLIP_SCREEN  // PaperDIY only: turn the screen and the side keys together
   };
 
-  // The PaperDIY quick flip: the same setting as Settings > Screen orientation. The caller
-  // applies it (the controls runtime watches the setting), so only the setting changes here.
-  static StrId flipScreenValueLabel();
-  static void toggleFlipScreen();
-
   struct MenuItem {
     MenuAction action;
     StrId labelId;
