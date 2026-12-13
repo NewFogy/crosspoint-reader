@@ -8,8 +8,6 @@
 #include <esp_sleep.h>
 #if FREEINK_DEVICE_PAPERDIY
 #include <PaperDiyBoard.h>
-
-#include "RetryGate.h"
 #endif
 
 #include <atomic>
@@ -231,46 +229,31 @@ unsigned long HalGPIO::getHeldTime() const { return inputMasked ? 0 : inputMgr.g
 
 unsigned long HalGPIO::getPowerButtonHeldTime() const { return inputMasked ? 0 : inputMgr.getPowerButtonHeldTime(); }
 
+bool HalGPIO::hasPaperDiyControls() const { return BoardConfig::isPaperDiy(); }
+
 HalGPIO::KeyFeedback HalGPIO::takeSideKeyFeedback() {
-  KeyFeedback taken;
-  if (!BoardConfig::isPaperDiy()) return taken;
-  const InputManager::SideKeyFeedback raw = inputMgr.takeSideKeyFeedback();
-  taken.pressStarted = raw.pressStarted;
-  taken.holdReached = raw.holdReached;
-  taken.longReached = raw.longReached;
-  return taken;
+  if (!hasPaperDiyControls()) return {};
+  return inputMgr.takeSideKeyFeedback();
 }
 
 bool HalGPIO::wasPowerClicked() const {
-  return BoardConfig::isPaperDiy() && inputMgr.wasPressed(BTN_POWER) && inputMgr.getPowerButtonHeldTime() == 0;
+  return hasPaperDiyControls() && inputMgr.wasPressed(BTN_POWER) && inputMgr.getPowerButtonHeldTime() == 0;
 }
 
-bool HalGPIO::isPowerButtonDown() const { return BoardConfig::isPaperDiy() && inputMgr.isPowerButtonDown(); }
+bool HalGPIO::isPowerButtonDown() const { return hasPaperDiyControls() && inputMgr.isPowerButtonDown(); }
 
-bool HalGPIO::takePowerHoldReached() { return BoardConfig::isPaperDiy() && inputMgr.takePowerHoldReached(); }
+bool HalGPIO::takePowerHoldReached() { return hasPaperDiyControls() && inputMgr.takePowerHoldReached(); }
 
 void HalGPIO::setInputMasked(bool masked) { inputMasked = masked; }
 
-void HalGPIO::setKeysSwapped(bool swapped) { inputMgr.setKeysSwapped(swapped); }
+void HalGPIO::setKeysSwapped(bool swapped) {
+  if (hasPaperDiyControls()) inputMgr.setKeysSwapped(swapped);
+}
 
 bool HalGPIO::setStatusLed(bool on) {
 #if FREEINK_DEVICE_PAPERDIY
-  if (!BoardConfig::isPaperDiy()) return false;
-  // The first call always writes, so a LED left on by an earlier run goes out at boot.
-  static bool known = false;
-  static bool lastLevel = false;
-  if (known && on == lastLevel) return true;
-  // A failing write is tried again, but not on every loop pass.
-  static controls::RetryGate retry(100);
-  if (!retry.allowed(millis())) return false;
-  if (!freeink::paperdiy::setStatusLed(on)) {
-    retry.failed(millis());
-    return false;
-  }
-  retry.succeeded();
-  known = true;
-  lastLevel = on;
-  return true;
+  if (!hasPaperDiyControls()) return false;
+  return statusLed.set(on, millis(), [](bool level) { return freeink::paperdiy::setStatusLed(level); });
 #else
   (void)on;
   return false;

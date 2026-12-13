@@ -942,6 +942,7 @@ void setup() {
   bool needsWakeRefresh = false;
 
   setupDisplayAndFonts(resume != BootResume::Splash);
+  paperDiyApplyOrientationAtBoot(gpio);  // does nothing on other boards
 
   switch (resume) {
     case BootResume::Silent:
@@ -1056,7 +1057,7 @@ void loop() {
   mappedInputManager.update();
 #if FREEINK_DEVICE_PAPERDIY
   // Lock, hold-to-sleep and the status LED. Runs before any activity reads a key.
-  if (BoardConfig::isPaperDiy() && paperDiyControlsStep(gpio, millis(), activityManager.preventAutoSleep())) {
+  if (BoardConfig::isPaperDiy() && paperDiyControlsStep(gpio, renderer, millis(), activityManager.preventAutoSleep())) {
     enterDeepSleep();
     return;
   }

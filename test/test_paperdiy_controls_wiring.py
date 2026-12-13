@@ -289,13 +289,14 @@ class StatusLed(unittest.TestCase):
         self.assertIn("gpio.setStatusLed(out.ledOn);", runtime)
         self.assertNotIn("ledLevel", runtime)
 
-    def test_a_failing_led_write_is_retried_slowly(self):
+    def test_the_hal_writes_the_led_through_the_tested_writer(self):
+        # The change-only write and the slow retry are StatusLedWriter's job (host tested in
+        # test/paperdiy_controls/StatusLedWriterTest.cpp); the HAL must go through it and add no state of its own.
         hal = read("lib/hal/HalGPIO.cpp")
         body = hal.split("bool HalGPIO::setStatusLed", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn("controls::RetryGate", body)
-        self.assertIn(".allowed(", body)
-        self.assertIn(".failed(", body)
-        self.assertIn(".succeeded()", body)
+        self.assertIn("statusLed.set(on, millis(),", body)
+        self.assertIn("freeink::paperdiy::setStatusLed(level)", body)
+        self.assertNotIn("static ", body)
 
     def test_the_led_goes_out_before_the_power_is_cut(self):
         power = read("lib/hal/HalPowerManager.cpp")

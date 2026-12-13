@@ -10,18 +10,21 @@
 #include "util/PaperDiyControls.h"
 #include "util/PaperDiyOrientation.h"
 
-extern GfxRenderer renderer;  // defined in main.cpp
-
 namespace {
 constexpr bool BUILD_DEFAULT_POWER_TOP = PAPERDIY_FLIPPED != 0;
 
-// Applies the owner's orientation settings: the panel turns and the side keys trade places.
-// The panel and the keys start in the build default, so only a difference needs work.
-void applyOrientation(HalGPIO& gpio) {
-  static controls::PanelOrientation applied =
-      controls::orientationFor(BUILD_DEFAULT_POWER_TOP, false, BUILD_DEFAULT_POWER_TOP);
-  const controls::PanelOrientation wanted = controls::orientationFor(
-      SETTINGS.paperDiyPowerTop != 0, SETTINGS.paperDiyReverseKeys != 0, BUILD_DEFAULT_POWER_TOP);
+// What the panel and the keys are set to now. They start in the build default, so only a difference needs work.
+controls::PanelOrientation applied = controls::orientationFor(BUILD_DEFAULT_POWER_TOP, false, BUILD_DEFAULT_POWER_TOP);
+
+controls::PanelOrientation wantedOrientation() {
+  return controls::orientationFor(SETTINGS.paperDiyPowerTop != 0, SETTINGS.paperDiyReverseKeys != 0,
+                                  BUILD_DEFAULT_POWER_TOP);
+}
+
+// Applies a change the owner made while the device runs: the panel turns, the side keys trade places, and the
+// screen is drawn again the right way up.
+void applyOrientationChange(HalGPIO& gpio, GfxRenderer& renderer) {
+  const controls::PanelOrientation wanted = wantedOrientation();
   if (wanted.swapKeys != applied.swapKeys) gpio.setKeysSwapped(wanted.swapKeys);
   if (wanted.rotation != applied.rotation) {
     {
@@ -39,10 +42,18 @@ void applyOrientation(HalGPIO& gpio) {
 }
 }  // namespace
 
-bool paperDiyControlsStep(HalGPIO& gpio, const unsigned long nowMs, const bool sleepBlocked) {
+void paperDiyApplyOrientationAtBoot(HalGPIO& gpio) {
+  if (!BoardConfig::isPaperDiy()) return;
+  const controls::PanelOrientation wanted = wantedOrientation();
+  if (wanted.swapKeys != applied.swapKeys) gpio.setKeysSwapped(wanted.swapKeys);
+  if (wanted.rotation != applied.rotation) display.setPanelRotation(wanted.rotation);  // nothing is drawn yet
+  applied = wanted;
+}
+
+bool paperDiyControlsStep(HalGPIO& gpio, GfxRenderer& renderer, const unsigned long nowMs, const bool sleepBlocked) {
   static controls::PaperDiyControls rules;
 
-  applyOrientation(gpio);
+  applyOrientationChange(gpio, renderer);
   rules.setKeyFlashEnabled(SETTINGS.paperDiyKeyFlash != 0);
 
   controls::ControlsInput in;

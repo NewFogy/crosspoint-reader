@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <InputManager.h>
 
+#include "StatusLedWriter.h"
+
 // Display SPI pins (custom pins for XteinkX4, not hardware SPI defaults)
 #define EPD_SCLK 8   // SPI Clock
 #define EPD_MOSI 10  // SPI MOSI (Master Out Slave In)
@@ -62,6 +64,7 @@ class HalGPIO {
 
  private:
   bool inputMasked = false;
+  controls::StatusLedWriter statusLed;  // PaperDIY only
   // The PaperDIY power click is a one-tick BTN_POWER pulse with no hold time.
   bool isHiddenPowerPulse(uint8_t buttonIndex) const;
   bool isHidden(uint8_t buttonIndex) const { return inputMasked || isHiddenPowerPulse(buttonIndex); }
@@ -109,12 +112,11 @@ class HalGPIO {
   bool rawInputActive();
 
   // PaperDIY power button, key feedback and status LED. Other boards report
-  // nothing and have no LED.
-  struct KeyFeedback {
-    bool pressStarted = false;  // a side key went down
-    bool holdReached = false;   // a side key crossed the Back/Confirm mark
-    bool longReached = false;   // a side key crossed the Home mark
-  };
+  // nothing and have no LED. Every method below is a no-op unless this is true.
+  bool hasPaperDiyControls() const;
+  // (The same three marks as InputManager reports: a key went down, crossed the Back/Confirm mark, crossed the
+  // Home mark.)
+  using KeyFeedback = InputManager::SideKeyFeedback;
   // Marks crossed since the last call.
   KeyFeedback takeSideKeyFeedback();
   // A short power press ended on this update. On PaperDIY this replaces the
