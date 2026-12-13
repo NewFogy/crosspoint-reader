@@ -89,6 +89,9 @@ jobs:
       - name: Page keepalive and upload queue
         run: node --test test/files_page_keepalive.test.js test/files_page_upload_queue.test.js
 
+      - name: The radio only comes on from the owner's screens
+        run: python3 test/test_radio_policy_guard.py
+
       - name: Remote button input
         run: python3 test/test_remote_button_input.py
 
