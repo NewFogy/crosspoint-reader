@@ -78,10 +78,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
 void OtaUpdateActivity::onEnter() {
   Activity::onEnter();
 
-  // Turn on WiFi immediately
-  LOG_DBG("OTA", "Turning on WiFi...");
-  WiFi.mode(WIFI_STA);
-
+  // The Wi-Fi list turns the radio on itself, after the low-battery question (Activity.cpp).
   // Launch WiFi selection subactivity
   LOG_DBG("OTA", "Launching WifiSelectionActivity...");
   startWifiSelectionForResult([this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });

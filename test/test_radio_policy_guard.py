@@ -23,8 +23,6 @@ WIFI_ON = re.compile(r"WiFi\.begin\(|WiFi\.mode\(")
 ALLOWED = {
     "src/activities/network/CrossPointWebServerActivity.cpp": "File Transfer: the owner opened it (hotspot or join)",
     "src/activities/network/WifiSelectionActivity.cpp": "the Wi-Fi list: the owner opened a screen that needs the network",
-    "src/activities/settings/FontDownloadActivity.cpp": "font download screen",
-    "src/activities/settings/OtaUpdateActivity.cpp": "update screen",
     "freeink-sdk/libs/network/NearbyTransfer/src/NearbyTransfer.cpp": "an SDK library this firmware does not use "
     "(test_nothing_uses_the_nearby_transfer_library keeps it that way)",
     "src/main.cpp": "the sleep-time join (compiled out of the paperdiy builds by CROSSPOINT_NO_BACKGROUND_NETWORK) "

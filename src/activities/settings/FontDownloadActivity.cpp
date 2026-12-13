@@ -76,7 +76,7 @@ void FontDownloadActivity::onBackButton() {
 
 void FontDownloadActivity::onEnter() {
   UiListActivity::onEnter();
-  WiFi.mode(WIFI_STA);
+  // The Wi-Fi list turns the radio on itself, after the low-battery question (Activity.cpp).
   startWifiSelectionForResult([this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
 }
 
