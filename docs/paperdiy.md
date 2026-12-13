@@ -17,7 +17,7 @@ The env uses the ESP32-S3-WROOM-1 N16R8 module (16 MB flash, 8 MB octal PSRAM), 
 `dio_opi` Arduino variant, and M5GFX 0.3.1 or newer for the parallel panel.
 
 Keep a copy of the factory image before the first flash. The board has native USB;
-hold the power button until the red LED blinks to enter download mode.
+hold the power button for at least 5 seconds to enter download mode (the power chip's long press: 2 s from the factory, 4 s with this firmware; M5PM1 datasheet, BTN_CFG 0x49).
 
 ## First flash checklist
 
@@ -28,7 +28,7 @@ notes can be closed. Until an item has a result here, treat the behavior it cove
 2. The first screen draws. Note the orientation (landscape, upright or upside down) and any clipped edges.
 3. Key A and key B: confirm which physical key is previous and which is next.
 4. Page through an EPUB in each reading orientation. Look for ghosting after repeated fast refreshes.
-5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the red LED starts to blink by itself: that is the PM1's download mode. The firmware moves that delay from the chip's 2 s default to 4 s (M5PM1 datasheet, BTN_CFG 0x49), so the 3 s sleep hold should end first. Note the real time.
+5. Power button: a click locks and unlocks, a 3 s hold sleeps (the LED stays on while held), and a fast double click does not cut the power. Hold it longer and note when the device resets into download mode (the serial port changes) and how long that took. The firmware moves that delay from the chip's 2 s default to 4 s (M5PM1 datasheet, BTN_CFG 0x49), so the 3 s sleep hold should end first. Note the real time.
 6. The red LED: it flashes on a key press, twice on a key press while locked, and a key tick appears at each hold mark.
 7. A power click while the device is off turns it on and resumes the book. After sleep the panel still shows the page that was on it (no sleep screen is drawn).
 8. Orientation: Settings > Display > Screen orientation and the book menu's Flip screen turn the picture 180 degrees without a restart and without tearing, the keys trade places with it, and Reverse side keys trades them once more.
