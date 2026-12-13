@@ -150,6 +150,21 @@ DISPLAY_SETTINGS_SESSION = [
     ("wait", "SCREEN:.*Screen orientation"),
     ("shot", "12-display-settings"),
 ]
+# Settings > Controls: Reverse side keys and Key flash.
+CONTROLS_SETTINGS_SESSION = [
+    ("wait", "Entering activity: Home"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Connectivity"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "DOWN"),
+    ("key", "ENTER"),
+    ("wait", "SCREEN:.*Reverse side keys"),
+    ("shot", "13-controls-settings"),
+]
 SESSIONS = {
     "reader": READER_SESSION,
     "settings": SETTINGS_SESSION,
@@ -157,6 +172,7 @@ SESSIONS = {
     "lowbattery": LOW_BATTERY_SESSION,
     "menu": MENU_SESSION,
     "displaysettings": DISPLAY_SETTINGS_SESSION,
+    "controlssettings": CONTROLS_SETTINGS_SESSION,
 }
 # Extra simulator environment for the sessions that need a particular device state.
 SESSION_ENV = {"lowbattery": {"CROSSPOINT_SIM_BATTERY": "15", "CROSSPOINT_SIM_USB": "0"}}
