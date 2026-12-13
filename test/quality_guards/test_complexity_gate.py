@@ -223,7 +223,66 @@ class ComplexityGateTest(unittest.TestCase):
         self.commit("feat: add chooser")
         self.assertEqual(self.run_gate("--base", self.base)[0], 1)
 
+    # --- the baseline follows the function, not its spelling ------------------------------
+
+    def test_renaming_a_parameter_of_an_old_complex_function_is_not_a_new_function(self):
+        self.write("old.cpp", branchy(30))
+        self.commit("chore: import legacy file")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("old.cpp", branchy(30).replace("int x", "int value").replace("x ==", "value =="))
+        self.commit("refactor: rename the parameter")
+        self.assertEqual(self.run_gate("--base", base)[0], 0)
+
+    def test_adding_a_parameter_to_an_old_complex_function_that_gets_no_worse_passes(self):
+        self.write("old.cpp", branchy(30))
+        self.commit("chore: import legacy file")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("old.cpp", branchy(30).replace("int pick(int x)", "int pick(int x, int extra)"))
+        self.commit("refactor: one more parameter")
+        self.assertEqual(self.run_gate("--base", base)[0], 0)
+
+    def test_a_renamed_file_keeps_its_baseline(self):
+        self.write("old.cpp", branchy(30))
+        self.commit("chore: import legacy file")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("mv", "old.cpp", "renamed.cpp")
+        self.commit("refactor: rename the file")
+        self.assertEqual(self.run_gate("--base", base)[0], 0)
+
+    def test_a_renamed_file_that_got_worse_is_still_flagged(self):
+        self.write("old.cpp", branchy(30))
+        self.commit("chore: import legacy file")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("mv", "old.cpp", "renamed.cpp")
+        self.write("renamed.cpp", branchy(31))
+        self.commit("refactor: rename and add a branch")
+        self.assertEqual(self.run_gate("--base", base)[0], 1)
+
+    # --- the marker has to say why --------------------------------------------------------
+
+    def test_a_marker_without_a_reason_exempts_nothing(self):
+        bare = branchy(30).replace("int pick(int x) {\n", "int pick(int x) {\n  // complexity-allow\n")
+        self.write("fresh.cpp", bare)
+        self.commit("feat: a marker with no reason")
+        code, err = self.run_gate("--base", self.base)
+        self.assertEqual(code, 1)
+        self.assertIn("reason", err)
+
+    def test_a_marker_with_a_one_word_reason_is_not_enough(self):
+        terse = branchy(30).replace("int pick(int x) {\n", "int pick(int x) {\n  // complexity-allow: because\n")
+        self.write("fresh.cpp", terse)
+        self.commit("feat: a marker with a thin reason")
+        self.assertEqual(self.run_gate("--base", self.base)[0], 1)
+
     # --- the check must never pass by not looking -----------------------------------------
+
+    def test_a_file_with_code_where_the_parser_finds_no_function_is_a_tool_error(self):
+        # Something lizard cannot read must not be waved through as "no functions, so nothing to flag".
+        self.write("odd.cpp", "int f(int x) {\n  if (x) {\n    return 1;\n")  # cut off: braces never close
+        self.commit("feat: a file the parser cannot read")
+        code, err = self.run_gate("--base", self.base)
+        self.assertEqual(code, 2)
+        self.assertIn("no functions", err)
 
     def test_a_missing_file_is_a_tool_error(self):
         code, err = self.run_gate("--files", "does-not-exist.cpp")
