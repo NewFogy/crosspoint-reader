@@ -6,6 +6,8 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-reserved-identifier,
+  # Off: older code has findings (EpdFont, for example). Checked 2026-12-13: the code added for the PaperDIY has none,
+  # so new code can be written to pass it; turn it on once the older files are cleaned.
   -bugprone-narrowing-conversions,
   -bugprone-signed-bitwise,
   cert-*,
