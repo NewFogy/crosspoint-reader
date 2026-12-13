@@ -287,6 +287,23 @@ class EveryWifiScreenEndsItself(unittest.TestCase):
         self.assertIn("session.expired(now)", source)
 
 
+class LoanTimeSyncLeavesTheRadioOff(unittest.TestCase):
+    """A cancelled or failed loan-time sync used to leave Wi-Fi on (the restart that normally cleans up is skipped
+    on the PaperDIY), against SPEC R2."""
+
+    body = read("src/activities/reader/EpubReaderActivity.cpp").split("void EpubReaderActivity::beginLoanTimeSync()", 1)[1].split(
+        "\n}\n", 1
+    )[0]
+
+    def test_a_cancel_turns_the_radio_off_before_leaving(self):
+        cancel = self.body.split("result.isCancelled", 1)[1].split("return;", 1)[0]
+        self.assertIn("WiFi.mode(WIFI_OFF);", cancel)
+
+    def test_a_failed_sync_turns_the_radio_off_before_the_retry_popup(self):
+        failed = self.body.split("if (!synced) {", 1)[1].split("loadFailurePopup", 1)[0]
+        self.assertIn("WiFi.mode(WIFI_OFF);", failed)
+
+
 class UpdateRefusesOnALowBattery(unittest.TestCase):
     """Writing an image takes minutes of Wi-Fi and flash writes: a flat battery must not start it. The rule is
     host tested (UpdatePolicyTest); this guards that the install step still asks it, before it downloads anything."""
