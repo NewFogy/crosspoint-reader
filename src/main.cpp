@@ -29,6 +29,7 @@
 #include <builtinFonts/all.h>
 #endif
 #include <esp_heap_caps.h>
+#include <esp_ota_ops.h>
 #include <esp_wifi.h>
 #include <time.h>
 
@@ -63,6 +64,7 @@
 #include "network/RestartPolicy.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
+#include "util/BootConfirm.h"
 #include "util/ButtonNavigator.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenshotUtil.h"
@@ -720,6 +722,26 @@ void setupDisplayAndFonts(bool seamless = false) {
   LOG_DBG("MAIN", "Fonts setup");
 }
 
+// Read by the Arduino core at start-up (esp32-hal-misc.c): true leaves a new OTA image on trial
+// until confirmGoodBoot() runs. See util/BootConfirm.h.
+extern "C" bool verifyRollbackLater() { return boot_confirm::defersConfirmation(); }
+
+// Ends the trial of a freshly installed image once boot got far enough to show a screen.
+static void confirmGoodBoot() {
+  if (!boot_confirm::defersConfirmation()) return;
+  const esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
+  LOG_INF("MAIN", "Boot confirmed (rollback cancelled: %s)", esp_err_to_name(result));
+}
+
+// Boot stops here without a card. A missing card is not the image's fault, so the new image is
+// confirmed too (see confirmGoodBoot).
+static void showSdCardError(bool seamless) {
+  LOG_ERR("MAIN", "SD card initialization failed");
+  setupDisplayAndFonts(seamless);
+  activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
+  confirmGoodBoot();
+}
+
 void setup() {
   BoardConfig::holdPowerRails();
 
@@ -794,9 +816,7 @@ void setup() {
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
   if (!Storage.begin()) {
-    LOG_ERR("MAIN", "SD card initialization failed");
-    setupDisplayAndFonts(isSilentReboot);
-    activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
+    showSdCardError(isSilentReboot);
     return;
   }
 
@@ -1008,6 +1028,7 @@ void setup() {
     gpio.update();
   }
 
+  confirmGoodBoot();
   mappedInputManager.beginPowerInput(!isSilentReboot || suppressRestartPower, mappedInputManager.isPowerHeld());
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 }
