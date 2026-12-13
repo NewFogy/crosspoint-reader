@@ -3,6 +3,8 @@
 #include <array>
 #include <utility>
 
+#include "util/SleepPolicy.h"
+
 // Settings that depend on the board. The PaperDIY power button locks the keys and sleeps, so
 // no action can be bound to it and its power button settings are not offered there; it has
 // its own screen orientation and key settings instead.
@@ -20,12 +22,12 @@ static void emitBoardSettings(const Emit& emit) {
   emit(buildShortPowerButtonSetting());
 }
 
-void forEachBaseSetting(SettingVisitor visit, void* context) {
-  // Load and save walk this list, so every condition here must be fixed before
-  // settings load. Runtime probes belong in isHiddenOnDevice().
-
-  // Enum settings are persisted as numeric values. Assign these labels by enum
-  // value so a reordered menu or enum cannot silently swap their behavior.
+// The sleep picture settings. They do nothing when sleep leaves the page on the panel
+// (util/SleepPolicy.h), so those builds do not offer them.
+template <typename Emit>
+static void emitSleepScreenSettings(const Emit& emit) {
+  if (sleep_policy::leavesScreenAsItIs()) return;
+  // Persisted as numeric values: label by enum value so a reordered enum cannot swap them.
   static constexpr auto SLEEP_SCREEN_VALUES = [] {
     std::array<StrId, CrossPointSettings::SLEEP_SCREEN_MODE_COUNT> values{};
     values[CrossPointSettings::DARK] = StrId::STR_DARK;
@@ -39,16 +41,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
     return values;
   }();
-  static constexpr auto STATUS_BAR_CLOCK_VALUES = [] {
-    std::array<StrId, CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT> values{};
-    values[CrossPointSettings::STATUS_BAR_CLOCK_HIDE] = StrId::STR_HIDE;
-    values[CrossPointSettings::STATUS_BAR_CLOCK_RIGHT] = StrId::STR_DIR_RIGHT;
-    values[CrossPointSettings::STATUS_BAR_CLOCK_LEFT] = StrId::STR_DIR_LEFT;
-    return values;
-  }();
-
-  const auto emit = [visit, context](auto&& info) { visit(context, info); };
-  // --- Display ---
   emit(SettingInfo::StaticEnum(StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen, SLEEP_SCREEN_VALUES,
                                "sleepScreen", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_MODE, &CrossPointSettings::sleepScreenCoverMode,
@@ -59,6 +51,25 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Enum(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                          {StrId::STR_STATE_OFF, StrId::STR_STATE_ON}, "quickResumeSleepScreen",
                          StrId::STR_CAT_DISPLAY));
+}
+
+void forEachBaseSetting(SettingVisitor visit, void* context) {
+  // Load and save walk this list, so every condition here must be fixed before
+  // settings load. Runtime probes belong in isHiddenOnDevice().
+
+  // Enum settings are persisted as numeric values. Assign these labels by enum
+  // value so a reordered menu or enum cannot silently swap their behavior.
+  static constexpr auto STATUS_BAR_CLOCK_VALUES = [] {
+    std::array<StrId, CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT> values{};
+    values[CrossPointSettings::STATUS_BAR_CLOCK_HIDE] = StrId::STR_HIDE;
+    values[CrossPointSettings::STATUS_BAR_CLOCK_RIGHT] = StrId::STR_DIR_RIGHT;
+    values[CrossPointSettings::STATUS_BAR_CLOCK_LEFT] = StrId::STR_DIR_LEFT;
+    return values;
+  }();
+
+  const auto emit = [visit, context](auto&& info) { visit(context, info); };
+  // --- Display ---
+  emitSleepScreenSettings(emit);
   emit(SettingInfo::Enum(StrId::STR_HIDE_BATTERY, &CrossPointSettings::hideBatteryPercentage,
                          {StrId::STR_NEVER, StrId::STR_IN_READER, StrId::STR_ALWAYS}, "hideBatteryPercentage",
                          StrId::STR_CAT_DISPLAY));

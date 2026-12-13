@@ -80,8 +80,13 @@ def entered(output, activity):
     return re.search(rf"^\[\d+\] .*Entering activity: {activity}\s*$", output, re.MULTILINE) is not None
 
 
-SETTINGS_TO_ROW = f"{HOME};300:DOWN;700:DOWN;1100:DOWN;1500:ENTER;2500:DOWN;3000:ENTER;" + downs(9, 4200)
-ROW_ACTION_AT = 4200 + 500 * 9 + 300
+# Display page rows above "Screen orientation": Hide Battery, Refresh Frequency, UI Theme, UI Font, Night Mode.
+# (The four sleep picture rows are not offered on this board.)
+ROWS_ABOVE_ORIENTATION = 5
+SETTINGS_TO_ROW = f"{HOME};300:DOWN;700:DOWN;1100:DOWN;1500:ENTER;2500:DOWN;3000:ENTER;" + downs(
+    ROWS_ABOVE_ORIENTATION, 4200
+)
+ROW_ACTION_AT = 4200 + 500 * ROWS_ABOVE_ORIENTATION + 300
 
 
 @unittest.skipUnless(binary_path().is_file(), "build env:simulator_paperdiy_idle first")

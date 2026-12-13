@@ -17,6 +17,7 @@
 #include "OpdsServerStore.h"
 #include "SdCardFontSystem.h"
 #include "boot_sleep/BootActivity.h"
+#include "boot_sleep/LeaveScreenSleepActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
@@ -35,6 +36,7 @@
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
+#include "util/SleepPolicy.h"
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -360,7 +362,11 @@ void ActivityManager::goToReader(std::string path, const bool allowFastInitialRe
 }
 
 void ActivityManager::goToSleep(bool fromTimeout) {
-  replaceActivity(std::make_unique<SleepActivity>(renderer, mappedInput, fromTimeout));
+  if (sleep_policy::leavesScreenAsItIs()) {
+    replaceActivity(std::make_unique<LeaveScreenSleepActivity>(renderer, mappedInput));
+  } else {
+    replaceActivity(std::make_unique<SleepActivity>(renderer, mappedInput, fromTimeout));
+  }
   if (pendingAction == PendingAction::Replace) pendingAction = PendingAction::ReplaceForSleep;
   loop();  // Important: sleep screen must be rendered immediately, the caller will go to sleep right after this returns
 }

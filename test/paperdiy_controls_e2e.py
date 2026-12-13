@@ -136,7 +136,7 @@ class PaperDiyControlsE2E(unittest.TestCase):
         locked = run(to_hotspot + "500:P:80;0:WAIT:ending the sync session;" + keys_after, 40, env)
         self.assertNotIn("Silent restart", locked, locked[-1500:])
         # Still locked after the session: the same keys open nothing, and the 4 s lock timer sleeps it.
-        self.assertEqual(activities_after_the_session(locked), ["Home"], locked[-1500:])
+        self.assertEqual(activities_after_the_session(locked), ["Home", "LeaveScreenSleep"], locked[-1500:])
         self.assertTrue(slept(locked), locked[-1500:])
 
     def test_a_second_click_unlocks(self):
