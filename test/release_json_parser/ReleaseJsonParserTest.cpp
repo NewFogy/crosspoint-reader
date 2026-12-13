@@ -650,3 +650,49 @@ TEST(ReleaseJsonParser, ChunkedRealisticEveryBoundary) {
     EXPECT_EQ(p.getFirmwareSize(), 9999u) << "split=" << split;
   }
 }
+
+// GitHub lists a digest for each release asset: "sha256:<64 hex>".
+// Source: github.com cli/cli latest release, asset field `digest` (checked 2026-12-13).
+TEST(ReleaseJsonParser, FirmwareDigestIsTakenFromTheFirmwareAssetOnly) {
+  const char* json =
+      R"({"tag_name":"1.0.0","assets":[)"
+      R"({"name":"other.zip","digest":"sha256:1111111111111111111111111111111111111111111111111111111111111111","size":5},)"
+      R"({"name":"firmware.bin","browser_download_url":"u","size":7,)"
+      R"("digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222"},)"
+      R"({"name":"later.txt","digest":"sha256:3333333333333333333333333333333333333333333333333333333333333333"}]})";
+  ReleaseJsonParser p;
+  p.feed(json, strlen(json));
+  ASSERT_TRUE(p.foundFirmware());
+  EXPECT_STREQ(p.getFirmwareDigest(), "sha256:2222222222222222222222222222222222222222222222222222222222222222");
+}
+
+TEST(ReleaseJsonParser, NoDigestMeansAnEmptyString) {
+  const char* json = R"({"tag_name":"v0","assets":[{"name":"firmware.bin","browser_download_url":"u","size":1}]})";
+  ReleaseJsonParser p;
+  p.feed(json, strlen(json));
+  ASSERT_TRUE(p.foundFirmware());
+  EXPECT_STREQ(p.getFirmwareDigest(), "");
+}
+
+TEST(ReleaseJsonParser, ANullDigestIsNoDigest) {
+  const char* json =
+      R"({"tag_name":"v0","assets":[{"name":"firmware.bin","digest":null,"browser_download_url":"u","size":1}]})";
+  ReleaseJsonParser p;
+  p.feed(json, strlen(json));
+  ASSERT_TRUE(p.foundFirmware());
+  EXPECT_STREQ(p.getFirmwareDigest(), "");
+}
+
+TEST(ReleaseJsonParser, DigestSurvivesEveryChunkBoundaryAndResets) {
+  const char* json =
+      R"({"tag_name":"v2.0","assets":[{"name":"firmware.bin","digest":"sha256:abcdef","browser_download_url":"u","size":9}]})";
+  const size_t len = strlen(json);
+  for (size_t split = 0; split <= len; ++split) {
+    ReleaseJsonParser p;
+    if (split > 0) p.feed(json, split);
+    if (split < len) p.feed(json + split, len - split);
+    EXPECT_STREQ(p.getFirmwareDigest(), "sha256:abcdef") << "split=" << split;
+    p.reset();
+    EXPECT_STREQ(p.getFirmwareDigest(), "") << "split=" << split;
+  }
+}
