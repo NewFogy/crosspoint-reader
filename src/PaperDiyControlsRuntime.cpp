@@ -3,6 +3,7 @@
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
+#include <Logging.h>
 
 #include "CrossPointSettings.h"
 #include "activities/ActivityManager.h"
@@ -67,6 +68,11 @@ bool paperDiyControlsStep(HalGPIO& gpio, GfxRenderer& renderer, const unsigned l
 
   const controls::ControlsOutput out = rules.step(in, nowMs, sleepBlocked);
   gpio.setInputMasked(out.maskInput);
+  static bool wasMasked = false;
+  if (out.maskInput != wasMasked) {
+    wasMasked = out.maskInput;
+    LOG_INF("CTRL", "Controls %s", wasMasked ? "locked" : "unlocked");
+  }
   // HalGPIO remembers the level and retries a write that failed, so ask every frame.
   gpio.setStatusLed(out.ledOn);
   return out.sleep;
