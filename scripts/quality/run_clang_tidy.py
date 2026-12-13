@@ -107,6 +107,7 @@ def main(argv):
 
     for path in skipped:
         print(f"clang-tidy: skipped (not in the compile database): {path}")
+    print(f"clang-tidy: analysed {len(selected)}, not in the host build {len(skipped)}")
     if not selected:
         print("clang-tidy: no analysable files changed")
         return 0

@@ -123,6 +123,17 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("skipped", result.stdout)
 
+    def test_the_run_says_how_many_files_it_checked_and_how_many_it_could_not(self):
+        # A changed file that is not in the host build is not analysed. That is by design (firmware-only code is
+        # covered by the compiler's warnings, docs/paperdiy.md, Quality checks), but it must be visible.
+        result = self.run_tool("clean.cpp", "unlisted.cpp")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("analysed 1, not in the host build 1", result.stdout)
+
+    def test_the_summary_is_also_printed_when_nothing_could_be_analysed(self):
+        result = self.run_tool("unlisted.cpp")
+        self.assertIn("analysed 0, not in the host build 1", result.stdout)
+
     def test_no_changed_sources_is_a_pass(self):
         result = self.run_tool("readme.md")
         self.assertEqual(result.returncode, 0)

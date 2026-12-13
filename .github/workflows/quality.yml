@@ -209,7 +209,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install PlatformIO and image tools
-        run: python3 -m pip install platformio pillow
+        run: python3 -m pip install platformio==6.2.0 pillow==13.0.0
 
       - name: Harness tests
         run: python3 -m unittest discover -s test/visual/paperdiy -p 'test_*.py' -v

@@ -296,5 +296,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-quality.txt
 ```
 
 They cover the commit message format, tool-attribution scanning, formatting and
-complexity limits. CI adds sanitizer builds of the host tests and clang-tidy
+complexity limits.
+
+What each check covers, and what it does not:
+
+- **clang-tidy** runs on the code the host tests build (the pure logic headers and their tests). Code that only
+  builds for the device or the simulator is not analysed; the run prints how many changed files that was. That code
+  is covered by the compiler's warnings in the real firmware build, the simulator end-to-end tests and the guard tests.
+- **Complexity** is a ratchet: a function over the limit may not get worse, and a new one may not start over it. Three
+  upstream functions carry an approved override (above).
+- **Sources** (`scripts/quality/check_sources.py`): every hardware constant names a source or says UNSOURCED.
+- **Commit messages** get the strict form in history (no merge exemption, `#` lines count as content).
+- The SDK and simulator copies of the quality scripts are made by `scripts/quality/sync_quality_tools.py`. CI adds sanitizer builds of the host tests and clang-tidy
 (`.github/workflows/quality.yml`).
