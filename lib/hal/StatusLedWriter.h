@@ -6,6 +6,7 @@
 // out at boot.
 
 #include <cstdint>
+#include <utility>
 
 #include "RetryGate.h"
 
@@ -22,7 +23,7 @@ class StatusLedWriter {
   bool set(bool on, uint32_t nowMs, Write&& write) {
     if (known_ && on == last_) return true;
     if (!retry_.allowed(nowMs)) return false;
-    if (!write(on)) {
+    if (!std::forward<Write>(write)(on)) {
       retry_.failed(nowMs);
       return false;
     }

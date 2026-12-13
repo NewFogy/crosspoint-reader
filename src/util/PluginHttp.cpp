@@ -26,7 +26,6 @@ freeink::SecureHttpClient* openClient(freeink::SecureHttpClient* session, freein
   http.setUserAgent("CrossPoint");
   // Same trust posture as every other SecureNet consumer: no CA bundle ships
   // with the transport, so verification is skipped; traffic stays encrypted.
-  // No certificate check, on purpose (docs/paperdiy.md, Updates): a hostile network could pose as the server.
   http.setInsecure();
   http.setTimeout(30000);
   if (!http.begin(pluginhttp::escapeUrl(url))) return nullptr;

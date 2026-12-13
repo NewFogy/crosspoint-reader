@@ -3,7 +3,6 @@
 #include "network/UpdatePolicy.h"
 
 using update_policy::canInstall;
-using update_policy::MIN_BATTERY_PERCENT;
 using update_policy::Verdict;
 
 TEST(UpdatePolicy, LowBatteryOnBatteryIsRefused) {

@@ -5,8 +5,9 @@
 #include "network/SyncSession.h"
 
 namespace {
-constexpr uint32_t LIMIT = 5UL * 60UL * 1000UL;
-}
+constexpr uint32_t MINUTE = 60UL * 1000UL;
+constexpr uint32_t LIMIT = 5UL * MINUTE;
+}  // namespace
 
 TEST(SyncSession, DefaultLimitIsFiveMinutes) {
   EXPECT_EQ(SyncSession::DEFAULT_IDLE_LIMIT_MS, LIMIT);
@@ -125,17 +126,17 @@ TEST(SyncSession, TheCapRestartsWithEachNewBusyPeriod) {
   SyncSession session;
   session.start(0);
   session.setBusy(true, 0);
-  session.setBusy(false, 10 * 60 * 1000UL);
-  session.setBusy(true, 20 * 60 * 1000UL);
-  EXPECT_FALSE(session.expired(20 * 60 * 1000UL + SyncSession::BUSY_LIMIT_MS - 1));
-  EXPECT_TRUE(session.expired(20 * 60 * 1000UL + SyncSession::BUSY_LIMIT_MS));
+  session.setBusy(false, 10UL * MINUTE);
+  session.setBusy(true, 20UL * MINUTE);
+  EXPECT_FALSE(session.expired(20UL * MINUTE + SyncSession::BUSY_LIMIT_MS - 1));
+  EXPECT_TRUE(session.expired(20UL * MINUTE + SyncSession::BUSY_LIMIT_MS));
 }
 
 TEST(SyncSession, MarkingBusyTwiceDoesNotRestartTheCap) {
   SyncSession session;
   session.start(0);
   session.setBusy(true, 100);
-  session.setBusy(true, 5 * 60 * 1000UL);  // the next chunk says "busy" again
+  session.setBusy(true, 5UL * MINUTE);  // the next chunk says "busy" again
   EXPECT_TRUE(session.expired(100 + SyncSession::BUSY_LIMIT_MS));
 }
 

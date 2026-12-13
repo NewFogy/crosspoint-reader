@@ -39,13 +39,20 @@ inline int hexValue(char c) {
   if (c >= 'A' && c <= 'F') return c - 'A' + 10;
   return -1;
 }
+
+// True when text starts with prefix. Looks at one character at a time, so it never reads past the end of text.
+inline bool hasPrefix(const char* text, const char* prefix) {
+  for (; *prefix != '\0'; ++prefix, ++text) {
+    if (*text != *prefix) return false;
+  }
+  return true;
+}
 }  // namespace detail
 
 // Reads "sha256:<64 hex>" or bare "<64 hex>". Leaves `out` alone and returns false otherwise.
 inline bool parseDigest(const char* text, uint8_t* out) {
   if (!text || !out) return false;
-  constexpr char PREFIX[] = "sha256:";
-  if (strncmp(text, PREFIX, sizeof(PREFIX) - 1) == 0) text += sizeof(PREFIX) - 1;
+  if (detail::hasPrefix(text, "sha256:")) text += 7;  // the length of "sha256:"
   if (strlen(text) != DIGEST_BYTES * 2) return false;
   uint8_t parsed[DIGEST_BYTES];
   for (size_t i = 0; i < DIGEST_BYTES; ++i) {

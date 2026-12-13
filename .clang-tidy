@@ -20,7 +20,8 @@ Checks: >
   cppcoreguidelines-init-variables,
   cppcoreguidelines-missing-std-forward,
   cppcoreguidelines-no-malloc,
-  cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  # Left off: it fires on every string literal or array handed to a C or Arduino API (strlen, memcpy, snprintf),
+  # which is most of this firmware, so real findings drown. Bounds are checked by the sanitizer test builds instead.
   cppcoreguidelines-slicing,
   cppcoreguidelines-virtual-class-destructor,
   misc-definitions-in-headers,

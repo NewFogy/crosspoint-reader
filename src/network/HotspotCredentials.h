@@ -23,7 +23,7 @@ constexpr char ALPHABET[] = "abcdefghjkmnpqrstuvwxyz23456789";
 // `next32` returns random 32-bit numbers (the hardware source on the device). A number that would favour the
 // first characters (the range does not divide evenly) is thrown away and the next one is used.
 template <typename Random>
-void generatePassword(Random&& next32, char (&out)[PASSWORD_LENGTH + 1]) {
+void generatePassword(Random next32, char (&out)[PASSWORD_LENGTH + 1]) {
   const uint32_t symbols = static_cast<uint32_t>(sizeof(ALPHABET) - 1);
   const uint32_t limit = UINT32_MAX - (UINT32_MAX % symbols);
   for (size_t i = 0; i < PASSWORD_LENGTH; ++i) {
