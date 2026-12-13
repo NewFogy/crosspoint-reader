@@ -490,5 +490,18 @@ class SessionActivityStartsAtTheSessionStart(unittest.TestCase):
         self.assertIn("\n  noteActivity();", body.split("server->begin();", 1)[0])
 
 
+class LockAlsoStopsTheBluetoothRemote(unittest.TestCase):
+    """SPEC R6: a locked device ignores its keys and the screen does not change. The mask lives in HalGPIO, which
+    a Bluetooth remote never goes through, so the page turner's delivery must look at the lock itself."""
+
+    def test_remote_actions_are_not_delivered_while_the_input_is_masked(self):
+        body = read("src/main.cpp").split("bool deliver(const bleturner::Action action) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("gpio.isInputMasked()", body)
+        self.assertLess(body.index("gpio.isInputMasked()"), body.index("switch (action)"))
+
+    def test_the_hal_exposes_the_mask(self):
+        self.assertIn("bool isInputMasked() const", read("lib/hal/HalGPIO.h"))
+
+
 if __name__ == "__main__":
     unittest.main()
