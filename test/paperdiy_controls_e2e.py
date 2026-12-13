@@ -16,10 +16,12 @@ import re
 import subprocess
 import tempfile
 import time
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 DEFAULT_BINARY = ROOT / ".pio" / "build" / "simulator_paperdiy_idle" / "program"
 LOCK_SLEEP_MS = 4000  # -DCROSSPOINT_LOCK_SLEEP_MS in env:simulator_paperdiy_idle
 HOME = "0:WAIT:Entering activity: Home"
@@ -34,11 +36,12 @@ def binary_path():
     return Path(os.environ.get("SIM_BINARY", str(DEFAULT_BINARY))).resolve()
 
 
-def run(script, settle_s, extra_env=None):
-    """Runs the firmware on the script and returns everything it printed."""
-    with tempfile.TemporaryDirectory(prefix="controls-e2e-") as folder:
-        root = Path(folder)
-        (root / "fs_" / "books").mkdir(parents=True)
+def run(script, settle_s, extra_env=None, folder=None):
+    """Runs the firmware on the script and returns everything it printed. With a folder the
+    firmware runs there (so settings saved by an earlier run are used); otherwise in a new one."""
+    with tempfile.TemporaryDirectory(prefix="controls-e2e-") as scratch:
+        root = Path(folder or scratch)
+        (root / "fs_" / "books").mkdir(parents=True, exist_ok=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CROSSPOINT_SIM_")}
         env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT=script)
         env.update(extra_env or {})
@@ -90,6 +93,22 @@ class PaperDiyControlsE2E(unittest.TestCase):
     def test_an_accepted_key_flashes_once(self):
         out = run(f"{HOME};300:DOWN;2500:QUIT", 5)
         self.assertEqual(led_levels(out), [1, 0], out[-1200:])
+
+    def test_the_key_flash_can_be_turned_off_from_the_web_page(self):
+        import web_settings_e2e
+
+        with tempfile.TemporaryDirectory(prefix="keyflash-e2e-") as folder:
+            device = web_settings_e2e.Device(folder)
+            try:
+                self.assertTrue(device.wait_until_serving())
+                status, body = device.request("/api/settings", {"paperDiyKeyFlash": 0})
+                self.assertEqual((status, body), (200, "Applied 1 setting(s)"))
+            finally:
+                device.close()
+            # A new start with the saved setting: an accepted key must not flash.
+            out = run(f"{HOME};300:DOWN;2500:QUIT", 5, folder=folder)
+            self.assertTrue(entered(out, "Home"), out[-1200:])
+            self.assertEqual(led_levels(out), [], out[-1200:])
 
     def test_a_key_while_locked_is_refused_with_two_flashes(self):
         # P:80 is a click: it locks. Then one key press.

@@ -129,6 +129,28 @@ class OrientationSettings(unittest.TestCase):
             self.assertRegex(yaml, rf"(?m)^{key}: ", f"{key} is missing")
 
 
+class KeyFlashSetting(unittest.TestCase):
+    """The owner can turn the LED flash for an accepted key off (SPEC-draft.md R6, LED)."""
+
+    def test_the_setting_exists_and_is_on_by_default(self):
+        self.assertRegex(read("src/CrossPointSettings.h"), r"uint8_t paperDiyKeyFlash = 1;")
+
+    def test_it_is_offered_only_on_the_paperdiy_under_controls(self):
+        settings = read("src/SettingsList.cpp")
+        helper = re.search(r"static void emitBoardSettings\(.*?\n\}", settings, re.DOTALL).group(0)
+        paperdiy_branch = helper.split("isPaperDiy()", 1)[1].split("return;", 1)[0]
+        self.assertRegex(paperdiy_branch, r"STR_KEY_FLASH.*paperDiyKeyFlash.*STR_CAT_CONTROLS")
+        self.assertNotIn("paperDiyKeyFlash", settings.replace(helper, ""))
+
+    def test_the_runtime_passes_it_to_the_rules_every_frame(self):
+        runtime = read("src/PaperDiyControlsRuntime.cpp")
+        step = runtime.split("bool paperDiyControlsStep(", 1)[1]
+        self.assertIn("rules.setKeyFlashEnabled(SETTINGS.paperDiyKeyFlash != 0);", step)
+
+    def test_the_string_exists(self):
+        self.assertRegex(read("lib/I18n/translations/english.yaml"), r"(?m)^STR_KEY_FLASH: ")
+
+
 class ReaderQuickFlip(unittest.TestCase):
     """The book's menu has a quick Flip screen action, on the PaperDIY only."""
 
