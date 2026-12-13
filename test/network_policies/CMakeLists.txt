@@ -24,6 +24,8 @@ add_policy_test(UpdatePolicyTest UpdatePolicyTest.cpp)
 
 add_policy_test(ReleaseVersionTest ReleaseVersionTest.cpp)
 
+add_policy_test(UpdateLogTest UpdateLogTest.cpp)
+
 add_policy_test(SyncSessionTest SyncSessionTest.cpp)
 
 add_policy_test(SyncStartPolicyTest SyncStartPolicyTest.cpp)
