@@ -5,11 +5,13 @@
 #include <PowerManager.h>
 #include <WiFi.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <soc/soc_caps.h>
 
 #include <cassert>
 
 #include "HalGPIO.h"
+#include "UsbWake.h"
 
 #if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO
 #include <HalFrontlight.h>
@@ -85,19 +87,25 @@ void HalPowerManager::setPowerSaving(bool enabled) {
 }
 
 #if FREEINK_DEVICE_PAPERDIY
-// Reached only when the PM1 shutdown did not cut power, which means USB keeps the
-// board running. Either key can then wake it; wait for release first so a held key
-// does not cancel the sleep at once.
-[[noreturn]] static void sleepUntilEitherKey() {
+// Reached only when the PM1 shutdown did not cut power, which means USB keeps the board running.
+// The power button is wired only to the PM1, so a deep-sleeping ESP could never see it: instead the
+// board naps in light sleep and looks at the power button and both side keys every usb_wake::POLL_MS.
+// A press of any of them boots the firmware afresh, as a wake from deep sleep would. The decision
+// (including waiting for the sleep hold to be released) is usb_wake::Tracker, tested on the host.
+// That the board really naps and wakes this way is a first-flash check (docs/paperdiy.md, item 13).
+[[noreturn]] static void sleepUntilWakeOnUsb() {
   const auto& keys = BoardConfig::ACTIVE.input;
-  constexpr unsigned long KEY_RELEASE_TIMEOUT_MS = 5000;
-  const unsigned long waitStart = millis();
-  while ((digitalRead(keys.up) == LOW || digitalRead(keys.down) == LOW) &&
-         millis() - waitStart < KEY_RELEASE_TIMEOUT_MS) {
-    delay(10);
+  usb_wake::Tracker wake;
+  while (true) {
+    bool power = false;
+    freeink::paperdiy::readPowerButtonPressed(&power);  // an unreadable PM1 counts as "not pressed"
+    const bool up = digitalRead(keys.up) == LOW;
+    const bool down = digitalRead(keys.down) == LOW;
+    if (wake.update(millis(), power, up, down) != usb_wake::Reason::None) break;
+    esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(usb_wake::POLL_MS) * 1000ULL);
+    esp_light_sleep_start();
   }
-  freeink::PowerManager::armWakeOnPins((1ULL << keys.up) | (1ULL << keys.down));
-  freeink::PowerManager::deepSleep();
+  esp_restart();
 }
 #endif
 
@@ -175,7 +183,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   }
 #endif
 #if FREEINK_DEVICE_PAPERDIY
-  sleepUntilEitherKey();
+  sleepUntilWakeOnUsb();
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4
   // Deep sleep leaves the board, 4G modem and audio module powered, so cut

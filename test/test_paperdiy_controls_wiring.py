@@ -129,6 +129,30 @@ class OrientationSettings(unittest.TestCase):
             self.assertRegex(yaml, rf"(?m)^{key}: ", f"{key} is missing")
 
 
+class UsbPoweredSleep(unittest.TestCase):
+    """With USB the PM1 cannot cut power. The power button is wired only to the PM1, so a deep-sleeping
+    ESP could never see it; the board must poll it in a light-sleep loop instead."""
+
+    text = read("lib/hal/HalPowerManager.cpp")
+
+    def test_the_usb_path_polls_the_power_button_and_both_keys(self):
+        body = self.text.split("static void sleepUntilWakeOnUsb()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("readPowerButtonPressed(", body)
+        self.assertIn("keys.up", body)
+        self.assertIn("keys.down", body)
+        self.assertIn("usb_wake::Tracker", body)
+        self.assertIn("esp_light_sleep_start()", body)
+        self.assertNotIn("deepSleep", body)
+
+    def test_it_restarts_like_a_deep_sleep_wake_would(self):
+        body = self.text.split("static void sleepUntilWakeOnUsb()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("esp_restart();", body)
+
+    def test_the_paperdiy_start_of_sleep_uses_it(self):
+        self.assertIn("  sleepUntilWakeOnUsb();\n", self.text)
+        self.assertNotIn("sleepUntilEitherKey", self.text)
+
+
 class KeyFlashSetting(unittest.TestCase):
     """The owner can turn the LED flash for an accepted key off (SPEC-draft.md R6, LED)."""
 
