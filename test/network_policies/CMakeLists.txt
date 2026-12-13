@@ -35,3 +35,7 @@ add_policy_test(RestartPolicyAvoidedTest RestartPolicyTest.cpp
 add_policy_test(SleepPolicyDefaultTest SleepPolicyTest.cpp DEFINES EXPECT_LEAVES=0)
 add_policy_test(SleepPolicyLeavesTest SleepPolicyTest.cpp
   DEFINES CROSSPOINT_SLEEP_LEAVES_SCREEN=1 EXPECT_LEAVES=1)
+
+add_policy_test(ImageIntegrityDefaultTest ImageIntegrityTest.cpp DEFINES EXPECT_REQUIRED=0)
+add_policy_test(ImageIntegrityRequiredTest ImageIntegrityTest.cpp
+  DEFINES CROSSPOINT_REQUIRE_IMAGE_DIGEST=1 EXPECT_REQUIRED=1)
