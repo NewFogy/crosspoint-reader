@@ -63,6 +63,18 @@ class CommitMessageFormatTest(unittest.TestCase):
     def test_ignores_comment_lines_from_the_editor(self):
         self.assertEqual(check_commit_msg.check_message("fix: handle empty list\n# Please enter the message\n"), [])
 
+    def test_history_messages_get_no_merge_exemption_and_keep_their_comment_lines(self):
+        # In a commit range the merges were already left out, so a plain commit titled "Merge ..." is checked, and
+        # a body line that starts with # is content (an issue number, or text meant to hide), not editor help.
+        self.assertTrue(check_commit_msg.check_message("Merge sneaky change\n", editor_message=False))
+        hidden = f"fix: a thing\n\n# Co-Authored-By: {VENDOR.capitalize()} <noreply@{MAKER}.com>\n"
+        self.assertTrue(check_commit_msg.check_message(hidden, editor_message=False))
+        self.assertEqual(check_commit_msg.check_message("fix: a thing\n\n# refs 123\n", editor_message=False), [])
+        self.assertEqual(check_commit_msg.check_message(hidden.split("\n\n")[0] + "\n"), [])
+
+    def test_the_editor_form_still_ignores_comments_and_exempts_merges(self):
+        self.assertEqual(check_commit_msg.check_message("Merge branch 'x'\n# Please enter\n", editor_message=True), [])
+
     def test_rejects_empty_message(self):
         self.assertEqual(check_commit_msg.check_message("# only a comment\n"), ["commit message is empty"])
 
